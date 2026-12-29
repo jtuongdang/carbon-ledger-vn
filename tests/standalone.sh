@@ -22,6 +22,7 @@ fi
 node tests/native.cjs
 node tests/native.cjs tests/extension.mjs
 node tests/native.cjs esg-console/supplement.e2e.mjs
+node tests/native.cjs esg-console/supplement-import.e2e.mjs
 node tests/native.cjs tests/exchange.mjs
 node tests/native.cjs esg-console/overview.e2e.mjs
 node tests/native.cjs esg-console/totals.e2e.mjs
@@ -29,11 +30,13 @@ node tests/native.cjs tests/manager-recovery.mjs
 node tests/native.cjs tests/management.mjs
 node tests/native.cjs tests/scopes.mjs
 .native/venv/bin/python tests/office.py
+node tests/import.mjs
 node tests/license.cjs
 node tests/archive.cjs
 node tests/vault.cjs
 node tests/legacy.cjs
 node tests/keys.cjs
+node tests/emergency.cjs
 node tests/recovery.cjs
 node tests/migrate.cjs
 node tests/failure.cjs

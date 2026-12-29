@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { ShieldCheck, BookOpen, Building2, Plus } from "lucide-react";
 import { request, type Facility } from "./api";
+import { discardSupplement } from "./pending";
 
 export const sourceName: Record<string, string> = {
   GRID: "Điện lưới",
@@ -44,6 +45,23 @@ export function Security({ strong, name }: { strong: boolean; name: string }) {
   const [key, set] = useState(""),
     [warning, warn] = useState(""),
     [busy, wait] = useState(false);
+  async function issue(password: string) {
+    warn("");
+    if (!password) {
+      warn("Nhập mật khẩu hiện tại để tạo mã.");
+      return;
+    }
+    if (!window.confirm("Tạo 10 mã mới và vô hiệu hóa toàn bộ mã cũ?")) return;
+    wait(true);
+    try {
+      const result = await request("/security/codes", { password });
+      if (popup.current?.open) setCodes(result.codes);
+    } catch (e) {
+      warn(error(e));
+    } finally {
+      wait(false);
+    }
+  }
   return (
     <>
       <button
@@ -89,24 +107,7 @@ export function Security({ strong, name }: { strong: boolean; name: string }) {
               wait(true);
               warn("");
               try {
-                if (
-                  (e.nativeEvent as SubmitEvent).submitter?.id === "issueCodes"
-                ) {
-                  if (!data.password) {
-                    warn("Nhập mật khẩu hiện tại để tạo mã.");
-                    return;
-                  }
-                  if (
-                    !window.confirm(
-                      "Tạo 10 mã mới và vô hiệu hóa toàn bộ mã cũ?",
-                    )
-                  )
-                    return;
-                  const result = await request("/security/codes", {
-                    password: data.password,
-                  });
-                  if (popup.current?.open) setCodes(result.codes);
-                } else if (!key && !strong) {
+                if (!key && !strong) {
                   const r = await request("/security/start", {
                     password: data.password,
                   });
@@ -116,6 +117,7 @@ export function Security({ strong, name }: { strong: boolean; name: string }) {
                     warn("Mật khẩu nhập lại chưa khớp.");
                     return;
                   }
+                  if (!discardSupplement()) return;
                   await request(
                     strong ? "/security/password" : "/security/confirm",
                     {
@@ -150,10 +152,16 @@ export function Security({ strong, name }: { strong: boolean; name: string }) {
             </label>
             {strong && name === "hse" && (
               <button
-                type="submit"
+                // Not a submit button: Enter in this form must change the password.
+                type="button"
                 id="issueCodes"
                 disabled={busy}
-                formNoValidate
+                onClick={(e) => {
+                  const field = e.currentTarget.form?.elements.namedItem(
+                    "password",
+                  ) as HTMLInputElement;
+                  void issue(field.value);
+                }}
               >
                 Tạo bộ mã khôi phục dùng một lần
               </button>
@@ -413,6 +421,7 @@ export function Company({
             e.preventDefault();
             const form = new FormData(e.currentTarget);
             const values = Object.fromEntries(form);
+            if (!discardSupplement()) return;
             const info = {
               ...values,
               freightFactor: freight ? Number(values.freightFactor) : null,

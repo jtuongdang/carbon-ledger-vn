@@ -33,7 +33,8 @@ try {
   await page.goto(process.env.UI || "http://127.0.0.1:5176");
   await login("consultant");
   await org.selectOption({ index: 1 });
-  await find(".home h1").filter({hasText:/Cần Thơ/})
+  await find(".home h1")
+    .filter({ hasText: /Cần Thơ/ })
     .waitFor();
   await period.selectOption({ index: 1 });
   await find(".home")
@@ -57,11 +58,12 @@ try {
     await button("Xác minh chứng từ").click();
     const search = page.getByLabel("Tìm chứng từ");
     await search.fill("two.xlsx");
-    await find(".item").nth(11).waitFor();
-    assert.equal(
-      await find(".item").filter({ hasText: "Chờ xác minh" }).count(),
-      11,
-    );
+    await find(".tools")
+      .getByText(/12 dòng/)
+      .waitFor();
+    await page.getByRole("button", { name: "Trang sau" }).click();
+    await find(".item").last().waitFor();
+    await page.getByRole("button", { name: "Trang trước" }).click();
     await search.fill("LOG01");
     await button("Lịch sử").click();
     await find(".versions")
@@ -89,17 +91,36 @@ try {
     );
     await button("Sổ phát thải").click();
     const grid = find(".grid tbody tr");
-    await grid.nth(35).waitFor();
+    await grid.first().waitFor();
+    await find(".page-count")
+      .getByText(/36 dòng/)
+      .waitFor();
     await page.getByLabel("Nguồn phát thải").selectOption("DO");
-    assert.equal(await grid.count(), 12);
+    await find(".page-count")
+      .getByText(/12 dòng/)
+      .waitFor();
     await page.getByLabel("Tháng hoạt động").selectOption("2026-01");
     assert.equal(await grid.count(), 1);
     await grid.first().press("Enter");
-    await find(".drawer .calc").nth(2).waitFor();
-    assert.match(await find(".drawer").innerText(), /Gốc ·/);
-    await page.keyboard.press("Escape");
+    const detail = page.getByRole("dialog", { name: /Chi tiết hoạt động/ });
+    await detail.getByText("Số lượng gốc", { exact: true }).waitFor();
+    await detail
+      .getByRole("button", { name: "Phép tính", exact: true })
+      .click();
+    await detail.getByText("3 phép tính").waitFor();
+    await detail
+      .getByRole("button", { name: "Trang sau", exact: true })
+      .click();
+    await detail
+      .locator(".calc")
+      .getByText(/S1.DO.CO2/)
+      .waitFor();
+    await detail.getByRole("button", { name: "Đóng", exact: true }).click();
+    await detail.waitFor({ state: "hidden" });
     await button("Xóa lọc").click();
-    assert.equal(await grid.count(), 36);
+    await find(".page-count")
+      .getByText(/36 dòng/)
+      .waitFor();
     console.log(
       "PASS ledger: source, month, 3 gas entries, original quantity, keyboard",
     );
@@ -109,7 +130,9 @@ try {
     await reports.click();
     await button("S1.DO.CH4").click();
     await find(".trace").waitFor();
-    assert.equal(await find(".grid tbody tr").count(), 12);
+    await find(".page-count")
+      .getByText(/12 dòng/)
+      .waitFor();
     assert.equal(
       await find(".grid tbody tr").first().locator("td").nth(11).innerText(),
       "CH4",

@@ -62,6 +62,23 @@ export async function commercialUI(password, secret) {
     await button(h, "Hệ số").click();
     await h.locator("dialog[open] tbody tr").nth(10).waitFor();
     await h.keyboard.press("Escape");
+    // Enter submits the password change. It must never offer to replace recovery codes.
+    await button(h, "Bảo mật").click();
+    const security = h.locator("dialog[open]");
+    const asked = [];
+    const answer = (d) => (asked.push(d.message()), d.dismiss());
+    h.on("dialog", answer);
+    await security.locator("[name=password]").fill(password);
+    await security.locator("[name=newPassword]").fill("QA password one 1");
+    await security.locator("[name=repeat]").fill("QA password two 2");
+    await security.locator("[name=repeat]").press("Enter");
+    await security.getByText("Mật khẩu nhập lại chưa khớp.").waitFor();
+    assert.deepEqual(asked, []);
+    await security.locator("#issueCodes").click();
+    assert.equal(asked.length, 1);
+    h.off("dialog", answer);
+    await h.keyboard.press("Escape");
+    console.log("PASS Enter changes the password, codes need their own button");
     await button(h, "Doanh nghiệp mới").click();
     await layout(h, "company");
     const fields = {

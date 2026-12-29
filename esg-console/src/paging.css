@@ -1,0 +1,61 @@
+.page-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  min-width: 0;
+  font-size: 13px;
+  color: #34516b;
+  white-space: nowrap;
+  padding: 4px 7px;
+  background: #f3f7fc;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.page-bar label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+  margin: 0;
+}
+.page-bar .page-count {
+  margin-left: auto;
+  margin-right: 8px;
+}
+.page-bar button {
+  min-height: 28px;
+  height: 28px;
+  min-width: 30px;
+  padding: 3px 6px;
+  justify-content: center;
+}
+.page-bar label input[aria-label] {
+  text-align: center;
+  width: 51px;
+  height: 28px;
+  min-height: 28px;
+  padding: 2px 3px;
+  font-size: 13px;
+}
+.page-bar.compact {
+  justify-content: center;
+  gap: 4px;
+  padding: 4px;
+}
+.page-bar.compact label input[aria-label] {
+  width: 36px;
+}
+.workspace .panel.grid {
+  min-height: 65px;
+  overflow: auto;
+}
+.workspace .panel.grid :is(th, td) {
+  height: 32px;
+  padding-block: 2px;
+  white-space: nowrap;
+}
+.workspace .panel.grid .tag {
+  line-height: 18px;
+  padding-block: 2px;
+}

@@ -74,7 +74,8 @@ api.AddEndpointFilter(async (context, next) =>
     var org = Guid.Parse(ctx.Request.RouteValues["org"]!.ToString()!);
     db.User = Subject(ctx);
     await using var tx = await db.Database.BeginTransactionAsync();
-    await db.Scope(org, ctx.Request.Method != "GET" || ctx.Request.Path.Value!.Contains("/documents/") || ctx.Request.Path.Value!.Contains("/exports/"));
+    var late = ctx.GetEndpoint()?.Metadata.GetMetadata<LateLock>() != null;
+    await db.Scope(org, !late && (ctx.Request.Method != "GET" || ctx.Request.Path.Value!.Contains("/documents/") || ctx.Request.Path.Value!.Contains("/exports/")));
     db.Role = (await db.One($"select role_code from memberships where subject_id={db.User} and revoked_at is null and expires_at>now()")).Str("role_code");
     Require(!Identity.Business(org)||Identity.Strong(ctx),"MFA_REQUIRED",403);
     var route = ctx.Request.Path.ToString() + ctx.Request.QueryString;

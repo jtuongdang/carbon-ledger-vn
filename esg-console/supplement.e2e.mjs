@@ -29,19 +29,27 @@ try {
     "docs/desktop/mau-noi-bo-2026.tsv",
     "utf8",
   ).replaceAll("2026-01-10", date);
-  await root
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "sample.tsv",
-      mimeType: "text/tab-separated-values",
-      buffer: Buffer.from(demo),
-    });
+  await root.locator("input[type=file]").setInputFiles({
+    name: "sample.tsv",
+    mimeType: "text/tab-separated-values",
+    buffer: Buffer.from(demo),
+  });
   await root.getByText("QA-001").waitFor();
   await press("Báo cáo");
   await root.getByText("0.6", { exact: true }).waitFor();
   await root.getByText("0.15", { exact: true }).waitFor();
-  await root.getByText("Số dư CREDIT/CREDIT-01", { exact: false }).waitFor();
-  await root.getByText(/SEE trực tiếp 0.8,/).waitFor();
+  await press("Số dư 2");
+  await root.getByRole("cell", { name: "22", exact: true }).first().waitFor();
+  await press("CBAM 1");
+  await root.getByRole("cell", { name: "0.8", exact: true }).waitFor();
+  await press("Nhập liệu");
+  await press("Trang cuối");
+  await root.getByText("QA-052", { exact: true }).waitFor();
+  await root.getByRole("button", { name: "QA-052", exact: true }).click();
+  await root.locator("dialog[open]").getByText("Ranh giới giả định").waitFor();
+  await page.keyboard.press("Escape");
+  await root.getByLabel("Lọc nghiệp vụ").selectOption("DIRECT");
+  assert.equal(await root.locator(".ext-table tbody tr").count(), 3);
   console.log("PASS desktop bulk import of 52-row local example");
   await page.reload();
   await page.locator(".home").waitFor();
@@ -70,10 +78,13 @@ try {
   await press("Tính thử");
   await root.getByText("0.0064194").first().waitFor();
   await press("Nhập liệu");
+  await press("Thêm mới");
   await input("kind").selectOption("ESG");
   await input("code").selectOption("ENERGY");
   await press("Kết nối");
+  await press("Cấu hình và hệ số");
   await root.getByText("Chỉ dùng trên máy").waitFor();
+  await press("Nhập tệp");
   await root.locator("input[type=file]").setInputFiles({
     name: "misa.csv",
     mimeType: "text/csv",
@@ -98,9 +109,16 @@ try {
   for (const width of [1440, 1230, 980]) {
     await page.setViewportSize({ width, height: width === 980 ? 660 : 800 });
     assert(await root.evaluate((e) => e.scrollWidth <= e.clientWidth + 1));
+    assert.equal(
+      await root
+        .locator(".ext-body")
+        .evaluate((e) => e.scrollHeight <= e.clientHeight + 1),
+      true,
+    );
   }
   await page.screenshot({ path: ".native/supplement150.png" });
   await press("Báo cáo");
+  await press("ESG 1");
   await root.getByText("4.76 MWh").waitFor();
   assert.deepEqual(errors, []);
   console.log(

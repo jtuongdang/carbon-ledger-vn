@@ -1,3 +1,5 @@
+import { PrintButton } from "./PrintPreview";
+import type { PrintRow } from "./printOffice";
 import { useEffect, useState, useRef } from "react";
 import { request, type Context } from "./api";
 import {
@@ -10,6 +12,12 @@ import {
   explain,
   header,
   importRows,
+  emits,
+  rateBasis,
+  staleRate,
+  remember,
+  type Known,
+  type NumberStyle,
   type Book,
   type Line,
   type Feed,
@@ -17,89 +25,7 @@ import {
 } from "./supplementData";
 import "./supplement.css";
 
-function SummaryView({ data, core }: { data: Summary; core: string }) {
-  return (
-    <div className="ext-report">
-      <div className="ext-metrics">
-        {Object.entries({
-          "Gốc đã khóa": core || "Chưa khóa",
-          "Trực tiếp bổ sung": data.direct,
-          "Scope 3 bổ sung": data.valueChain,
-          "Tổng tham khảo": data.combined ?? "Chưa khóa",
-        }).map(([label, value]) => (
-          <div key={label}>
-            {label}
-            <strong>{value}</strong>
-          </div>
-        ))}
-      </div>
-      <small>
-        Đơn vị tCO₂e. Tổng tham khảo gồm sổ gốc và phát thải bổ sung. Tín chỉ,
-        hạn ngạch, vòng đời và CBAM được theo dõi riêng.
-      </small>
-      {data.warnings.map((w) => (
-        <p key={w} className="ext-warning">
-          {w}
-        </p>
-      ))}
-      {Object.keys(data.scope3).length > 0 && <h3>Scope 3 bổ sung</h3>}
-      {Object.entries(data.scope3).map(([key, v]) => (
-        <p key={key}>
-          {options.S3[key]} · <b>{v} tCO₂e</b>
-        </p>
-      ))}
-      {Object.keys(data.metrics).length > 0 && (
-        <h3>Chỉ tiêu môi trường, xã hội và quản trị</h3>
-      )}
-      {Object.entries(data.metrics).map(([key, v]) => (
-        <p key={key}>
-          {options.ESG[key]} ·{" "}
-          <b>
-            {v} {units[key] ?? "%"}
-          </b>
-        </p>
-      ))}
-      {Object.entries(data.balances).map(([key, v]) => (
-        <p key={key}>
-          Số dư {key} · <b>{v} tCO₂e</b>
-        </p>
-      ))}
-      {data.products.map((p) => (
-        <p key={p.code}>
-          <b>{p.code}</b> · {p.total} tCO₂e / {p.output} {p.unit} ·{" "}
-          {p.intensity} tCO₂e/{p.unit}{" "}
-          {p.missing.length > 0
-            ? "· Thiếu " + p.missing.map((v) => options.LCA[v]).join(", ")
-            : ""}
-        </p>
-      ))}
-      {data.goods.length > 0 && (
-        <>
-          <h3>CBAM · đối chiếu nội bộ</h3>
-          <p>
-            Chỉ nhập phát thải thuộc phạm vi sản phẩm đã phân bổ. SEE trực tiếp
-            gồm tiền chất trực tiếp. Xác minh từng tuyến công nghệ, ranh giới và
-            mã hàng trước khi sử dụng.
-          </p>
-          {data.goods.map((g) => (
-            <p key={g.code}>
-              <b>
-                {g.code} · CN {g.cn}
-              </b>{" "}
-              · Sản xuất {g.tonnes} t · Nhập {g.imported} t · SEE trực tiếp{" "}
-              {g.directPerTonne}, gián tiếp {g.indirectPerTonne} tCO₂e/t
-            </p>
-          ))}
-          <p>
-            Mẫu EU 2026 chỉ điền tên đơn vị, cơ sở và chọn mã hàng. Cần bổ sung
-            số liệu, kiểm tra trong Excel và thẩm tra. Đây chưa phải tờ khai đã
-            nộp.
-          </p>
-        </>
-      )}
-    </div>
-  );
-}
+import { Sheet, SummaryView } from "./SupplementGrid";
 
 type Connections = {
   sap: boolean;
@@ -125,7 +51,10 @@ export function Supplement({ base, site, client, notify }: Context) {
   const [connected, config] = useState<Connections>(),
     [feed, rates] = useState<Feed>(),
     [packet, sync] = useState<Packet | null>(),
-    [connectionError, connectionWarn] = useState("");
+    [connectionError, connectionWarn] = useState(""),
+    [factorError, factorWarn] = useState("");
+  const [numbers, setNumbers] = useState<NumberStyle>("auto");
+  const known = useRef<Known>(new Map());
   const [invoice, id] = useState(""),
     [vendor, provider] = useState("INVOICE");
   const previousFeed = useRef<Feed | undefined>(undefined);
@@ -154,6 +83,10 @@ export function Supplement({ base, site, client, notify }: Context) {
     if (rid !== readId.current) return;
     setPreviewCore(undefined);
     setBook(b);
+    openForm(!b.current?.snapshot.input.items.length);
+    search("");
+    chooseGroup("");
+    setPage(0);
     setItems(b.current?.snapshot.input.items ?? []);
     changed(false);
     edit(-1);
@@ -172,7 +105,14 @@ export function Supplement({ base, site, client, notify }: Context) {
         const c: Connections = await request(url + "/connections");
         if (!active) return;
         config(c);
-        if (c.factors) {
+        connectionWarn("");
+        if (!c.factors) {
+          rates(undefined);
+          factorWarn("");
+          return;
+        }
+        // A factor source that is down must not switch off the other connections.
+        try {
           const f: Feed = await request(url + "/factors");
           if (!active) return;
           const last = previousFeed.current;
@@ -182,10 +122,15 @@ export function Supplement({ base, site, client, notify }: Context) {
               (f.revision === last.revision && f.hash !== last.hash))
           )
             throw Error("Phiên bản hệ số bị lùi hoặc thay đổi cùng mã.");
+          remember(known.current, f);
           rates(f);
           previousFeed.current = f;
-        } else rates(undefined);
-        if (active) connectionWarn("");
+          factorWarn("");
+        } catch (e) {
+          if (!active) return;
+          rates(undefined);
+          factorWarn(explain(e));
+        }
       } catch (e) {
         if (active) {
           config(undefined);
@@ -202,13 +147,22 @@ export function Supplement({ base, site, client, notify }: Context) {
     };
   }, [url, editor, manager]);
   const [page, setPage] = useState(0);
-  function replace(next: Line[]) {
+  const [entry, openForm] = useState(false);
+  const [group, chooseGroup] = useState("");
+  const [channel, setChannel] = useState("files");
+  const [historyPage, changeHistory] = useState(0);
+  const entering = pane === "lines" && entry && writable;
+  function replace(next: Line[], preserve = false) {
     setItems(next);
     changed(true);
     setPreviewCore(undefined);
     show(undefined);
-    search("");
-    setPage(0);
+    openForm(false);
+    if (!preserve) {
+      search("");
+      chooseGroup("");
+      setPage(0);
+    }
     edit(-1);
     warn("");
   }
@@ -231,7 +185,7 @@ export function Supplement({ base, site, client, notify }: Context) {
     notify("Đã ghi phiên bản " + value.revision + " · " + labels[value.state]);
   }
   const line = form.kind,
-    emission = ["S3", "DIRECT", "LCA"].includes(line),
+    emission = emits(line),
     lot = ["CREDIT", "QUOTA"].includes(line),
     cbam = line === "CBAM";
   const matches =
@@ -244,13 +198,22 @@ export function Supplement({ base, site, client, notify }: Context) {
     ) ?? [];
   const rows = items
     .map((item, n) => ({ item, n }))
-    .filter(({ item }) =>
-      [item.reference, item.name, item.product, item.code, kinds[item.kind]]
-        .join(" ")
-        .toLocaleLowerCase("vi")
-        .includes(filter.toLocaleLowerCase("vi")),
+    .filter(
+      ({ item }) =>
+        (!group || item.kind === group) &&
+        [
+          item.reference,
+          item.name,
+          item.product,
+          item.code,
+          kinds[item.kind],
+          options[item.kind][item.code],
+        ]
+          .join(" ")
+          .toLocaleLowerCase("vi")
+          .includes(filter.toLocaleLowerCase("vi")),
     );
-  const shown = Math.min(page, Math.max(0, Math.ceil(rows.length / 60) - 1));
+
   const update = (values: Partial<Line>) => setForm({ ...form, ...values });
   function field(
     key: keyof Line,
@@ -330,372 +293,477 @@ export function Supplement({ base, site, client, notify }: Context) {
       )}
       {book && (
         <>
-          <div className="ext-body">
+          <div className={"ext-body ext-" + (entering ? "editing" : pane)}>
             {pane === "lines" && (
               <>
-                {writable && (
-                  <form
-                    className="ext-entry"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const next = [...items];
-                      if (index === -1) next.push(form);
-                      else next[index] = form;
-                      replace(next);
-                      setForm({
-                        ...blank(form.date, line, form.code),
-                        product: form.product,
-                      });
-                    }}
-                  >
-                    <label>
-                      Loại nghiệp vụ
-                      <select
-                        name="kind"
-                        value={line}
-                        onChange={(e) =>
-                          setForm(blank(form.date, e.target.value))
+                {entering && (
+                  <>
+                    <div className="ext-actions">
+                      <h3>
+                        {index < 0
+                          ? "Thêm dòng mới"
+                          : "Sửa dòng · " + items[index]?.reference}
+                      </h3>
+                      <button type="button" onClick={() => openForm(false)}>
+                        Về danh sách
+                      </button>
+                    </div>
+                    <form
+                      className="ext-entry"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (staleRate(form, items[index], known.current)) {
+                          warn(
+                            "Hệ số kết nối đã chọn không khớp ngày, đơn vị hoặc giá trị của dòng này. Chọn lại hệ số hoặc ghi căn cứ khác.",
+                          );
+                          return;
                         }
-                      >
-                        {Object.entries(kinds).map(([k, v]) => (
-                          <option value={k} key={k}>
-                            {v}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      Nhóm
-                      <select
-                        name="code"
-                        title={options[line][form.code]}
-                        value={form.code}
-                        onChange={(e) =>
-                          setForm({
-                            ...blank(form.date, line, e.target.value),
-                            product: form.product,
-                          })
-                        }
-                      >
-                        {Object.entries(options[line])
-                          .filter(([k]) => !k.endsWith("_PCT"))
-                          .map(([k, v]) => (
+                        const next = [...items];
+                        if (index === -1) next.push(form);
+                        else next[index] = form;
+                        replace(next, index >= 0);
+                        if (index < 0) setPage(next.length - 1);
+                        setForm({
+                          ...blank(form.date, line, form.code),
+                          product: form.product,
+                        });
+                      }}
+                    >
+                      <label>
+                        Loại nghiệp vụ
+                        <select
+                          name="kind"
+                          value={line}
+                          onChange={(e) =>
+                            setForm(blank(form.date, e.target.value))
+                          }
+                        >
+                          {Object.entries(kinds).map(([k, v]) => (
                             <option value={k} key={k}>
                               {v}
                             </option>
                           ))}
-                      </select>
-                    </label>
-                    {field("date", "Ngày ghi nhận")}
-                    {field("reference", "Chứng từ / số dòng")}
-                    {field("name", lot ? "Tên lô / chương trình" : "Diễn giải")}
-                    {(lot || ["LCA", "PRODUCT", "CBAM"].includes(line)) &&
-                      field(
-                        "product",
-                        lot ? "Mã lô / số sê-ri" : "Mã sản phẩm",
-                      )}
-                    {line !== "EXCLUDED" &&
-                      field("quantity", "Số lượng", true, true)}
-                    {!fixed(line, form.code) ? (
-                      field("unit", "Đơn vị hoạt động")
-                    ) : (
-                      <label>
-                        Đơn vị
-                        <input readOnly value={form.unit} />
+                        </select>
                       </label>
-                    )}
-                    {emission && (
-                      <>
-                        {matches.length > 0 && (
+                      <label>
+                        Nhóm
+                        <select
+                          name="code"
+                          title={options[line][form.code]}
+                          value={form.code}
+                          onChange={(e) =>
+                            setForm({
+                              ...blank(form.date, line, e.target.value),
+                              product: form.product,
+                            })
+                          }
+                        >
+                          {Object.entries(options[line])
+                            .filter(([k]) => !k.endsWith("_PCT"))
+                            .map(([k, v]) => (
+                              <option value={k} key={k}>
+                                {v}
+                              </option>
+                            ))}
+                        </select>
+                      </label>
+                      {field("date", "Ngày ghi nhận")}
+                      {field("reference", "Chứng từ / số dòng")}
+                      {field(
+                        "name",
+                        lot ? "Tên lô / chương trình" : "Diễn giải",
+                      )}
+                      {(lot || ["LCA", "PRODUCT", "CBAM"].includes(line)) &&
+                        field(
+                          "product",
+                          lot ? "Mã lô / số sê-ri" : "Mã sản phẩm",
+                        )}
+                      {line !== "EXCLUDED" &&
+                        field("quantity", "Số lượng", true, true)}
+                      {!fixed(line, form.code) ? (
+                        field("unit", "Đơn vị hoạt động")
+                      ) : (
+                        <label>
+                          Đơn vị
+                          <input readOnly value={form.unit} />
+                        </label>
+                      )}
+                      {emission && (
+                        <>
+                          {matches.length > 0 && (
+                            <label>
+                              Hệ số kết nối
+                              <select
+                                value=""
+                                onChange={(e) => {
+                                  if (e.target.value === "") return;
+                                  const r = matches[+e.target.value];
+                                  update({
+                                    factor: r.factor,
+                                    unit: r.unit,
+                                    gas: r.gas,
+                                    gwp: r.gwp,
+                                    captured: "0",
+                                    basis: rateBasis(r, feed!),
+                                  });
+                                }}
+                              >
+                                <option value="">Chọn để áp dụng</option>
+                                {matches.map((r, n) => (
+                                  <option key={n} value={n}>
+                                    {r.factor} kg {r.gas}/{r.unit} · {r.source}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                          )}
                           <label>
-                            Hệ số kết nối
+                            Khí
                             <select
-                              value=""
-                              onChange={(e) => {
-                                if (e.target.value === "") return;
-                                const r = matches[+e.target.value];
+                              name="gas"
+                              value={form.gas}
+                              onChange={(e) =>
                                 update({
-                                  factor: r.factor,
-                                  unit: r.unit,
-                                  gas: r.gas,
-                                  gwp: r.gwp,
+                                  gas: e.target.value,
+                                  gwp: ["CO2e", "CO2"].includes(e.target.value)
+                                    ? "1"
+                                    : "",
                                   captured: "0",
-                                  basis:
-                                    r.source +
-                                    " · v" +
-                                    feed!.revision +
-                                    " · " +
-                                    feed!.hash,
-                                });
-                              }}
+                                })
+                              }
                             >
-                              <option value="">Chọn để áp dụng</option>
-                              {matches.map((r, n) => (
-                                <option key={n} value={n}>
-                                  {r.factor} kg {r.gas}/{r.unit} · {r.source}
-                                </option>
-                              ))}
+                              {["CO2e", "CO2", "CH4", "N2O", "HFC", "PFC"].map(
+                                (g) => (
+                                  <option key={g}>{g}</option>
+                                ),
+                              )}
                             </select>
                           </label>
-                        )}
-                        <label>
-                          Khí
-                          <select
-                            name="gas"
-                            value={form.gas}
-                            onChange={(e) =>
-                              update({
-                                gas: e.target.value,
-                                gwp: ["CO2e", "CO2"].includes(e.target.value)
-                                  ? "1"
-                                  : "",
-                                captured: "0",
-                              })
-                            }
-                          >
-                            {["CO2e", "CO2", "CH4", "N2O", "HFC", "PFC"].map(
-                              (g) => (
-                                <option key={g}>{g}</option>
-                              ),
-                            )}
-                          </select>
-                        </label>
-                        {field("factor", "Hệ số · kg khí / đơn vị", true, true)}
-                        {!["CO2e", "CO2"].includes(form.gas) &&
-                          field("gwp", "GWP 100 năm", true, true)}
-                        {line === "DIRECT" &&
-                          form.gas === "CH4" &&
-                          field("captured", "CH₄ thu hồi (kg)", true, true)}
-                      </>
-                    )}
-                    {(emission || cbam) &&
-                      field(
-                        "basis",
-                        cbam ? "Căn cứ phân bổ" : "Nguồn, năm hệ số và GWP",
+                          {field(
+                            "factor",
+                            "Hệ số · kg khí / đơn vị",
+                            true,
+                            true,
+                          )}
+                          {!["CO2e", "CO2"].includes(form.gas) &&
+                            field("gwp", "GWP 100 năm", true, true)}
+                          {line === "DIRECT" &&
+                            form.gas === "CH4" &&
+                            field("captured", "CH₄ thu hồi (kg)", true, true)}
+                        </>
                       )}
-                    {field(
-                      "note",
-                      cbam && form.code === "OUTPUT"
-                        ? "Mã CN · 8 hoặc 10 số"
-                        : line === "EXCLUDED"
-                          ? "Lý do loại trừ"
-                          : "Ghi chú / ranh giới",
-                      line === "EXCLUDED" || cbam || form.captured !== "0",
-                    )}
-                    <div className="ext-actions">
-                      <button disabled={busy} className="primary">
-                        {index < 0 ? "Thêm dòng" : "Cập nhật"}
-                      </button>
-                      {editing && (
+                      {(emission || cbam) &&
+                        field(
+                          "basis",
+                          cbam ? "Căn cứ phân bổ" : "Nguồn, năm hệ số và GWP",
+                        )}
+                      {field(
+                        "note",
+                        cbam && form.code === "OUTPUT"
+                          ? "Mã CN · 8 hoặc 10 số"
+                          : line === "EXCLUDED"
+                            ? "Lý do loại trừ"
+                            : "Ghi chú / ranh giới",
+                        line === "EXCLUDED" || cbam || form.captured !== "0",
+                      )}
+                      <div className="ext-actions">
+                        <button disabled={busy} className="primary">
+                          {index < 0 ? "Thêm dòng" : "Cập nhật"}
+                        </button>
+                        {
+                          <button
+                            type="button"
+                            onClick={() => {
+                              openForm(false);
+                              edit(-1);
+                              setForm(blank(site.start));
+                            }}
+                          >
+                            Hủy
+                          </button>
+                        }
+                      </div>
+                      <small className="ext-guide">
+                        {emission
+                          ? "tCO₂e = (lượng × hệ số − kg CH₄ thu hồi nếu có) × GWP / 1.000. Kiểm tra phạm vi, tránh trùng sổ gốc."
+                          : lot
+                            ? "Nhập số dư đầu kỳ từng lô trước các giao dịch. Lô chỉ áp dụng tại cơ sở và kỳ này."
+                            : cbam
+                              ? "Nhập từng thành phần cùng mã sản phẩm. Giá trị bằng 0 cũng cần căn cứ."
+                              : "Ghi số liệu có thể truy về nguồn. Dùng dấu chấm thập phân, không tách hàng nghìn."}
+                      </small>
+                    </form>
+                  </>
+                )}
+                {!entering && (
+                  <>
+                    <div className="ext-actions ext-filters">
+                      {writable && (
                         <button
-                          type="button"
+                          className="primary"
+                          onClick={() => openForm(true)}
+                        >
+                          {editing ? "Tiếp tục nhập" : "Thêm mới"}
+                        </button>
+                      )}
+                      <input
+                        aria-label="Tìm trong danh sách"
+                        placeholder="Chứng từ, mã lô, nội dung…"
+                        value={filter}
+                        onChange={(e) => {
+                          search(e.target.value);
+                          setPage(0);
+                        }}
+                      />
+                      <select
+                        aria-label="Lọc nghiệp vụ"
+                        value={group}
+                        onChange={(e) => {
+                          chooseGroup(e.target.value);
+                          setPage(0);
+                        }}
+                      >
+                        <option value="">Tất cả nghiệp vụ</option>
+                        {Object.entries(kinds).map(([k, t]) => (
+                          <option key={k} value={k}>
+                            {t}
+                          </option>
+                        ))}
+                      </select>
+                      {(filter || group) && (
+                        <button
                           onClick={() => {
-                            edit(-1);
-                            setForm(blank(site.start));
+                            chooseGroup("");
+                            search("");
+                            setPage(0);
                           }}
                         >
-                          Hủy
+                          Xóa lọc
+                        </button>
+                      )}
+                      {writable && (
+                        <button
+                          onClick={() => {
+                            setChannel("files");
+                            select("exchange");
+                          }}
+                        >
+                          Nhập từ tệp
                         </button>
                       )}
                     </div>
-                    <small className="ext-guide">
-                      {emission
-                        ? "tCO₂e = (lượng × hệ số − kg CH₄ thu hồi nếu có) × GWP / 1.000. Kiểm tra phạm vi, tránh trùng sổ gốc."
-                        : lot
-                          ? "Nhập số dư đầu kỳ từng lô trước các giao dịch. Lô chỉ áp dụng tại cơ sở và kỳ này."
-                          : cbam
-                            ? "Nhập từng thành phần cùng mã sản phẩm. Giá trị bằng 0 cũng cần căn cứ."
-                            : "Ghi số liệu có thể truy về nguồn. Dùng dấu chấm thập phân, không tách hàng nghìn."}
-                    </small>
-                  </form>
+                    <Sheet
+                      columns={[
+                        "Chứng từ",
+                        "Ngày",
+                        "Nghiệp vụ",
+                        "Nội dung",
+                        "Lượng",
+                        "Mã lô / SP",
+                        ...(writable ? ["Thao tác"] : []),
+                      ]}
+                      widths={
+                        writable
+                          ? [13, 12, 22, 19, 12, 10, 12]
+                          : [15, 12, 22, 24, 14, 13]
+                      }
+                      numeric={[4]}
+                      offset={page}
+                      go={setPage}
+                      empty={
+                        items.length
+                          ? "Không có dòng phù hợp."
+                          : "Chưa có dữ liệu. Chọn Thêm mới hoặc Nhập từ tệp."
+                      }
+                      rows={rows.map(({ item: i, n }) => ({
+                        item: i,
+                        cells: [
+                          i.reference,
+                          i.date,
+                          options[i.kind][i.code],
+                          i.name,
+                          i.quantity + " " + i.unit,
+                          i.product || "—",
+                        ],
+                        tools: writable && (
+                          <span className="ext-tool">
+                            <button
+                              disabled={busy}
+                              onClick={() => {
+                                if (editing && !confirm("Bỏ dòng đang nhập?"))
+                                  return;
+                                setForm(i);
+                                edit(n);
+                                openForm(true);
+                              }}
+                            >
+                              Sửa
+                            </button>
+                            <button
+                              disabled={busy || editing}
+                              onClick={() => {
+                                if (
+                                  confirm(
+                                    "Bỏ dòng " +
+                                      i.reference +
+                                      " khỏi bản đang soạn?",
+                                  )
+                                )
+                                  replace(
+                                    items.filter((_, p) => p !== n),
+                                    true,
+                                  );
+                              }}
+                            >
+                              Bỏ
+                            </button>
+                          </span>
+                        ),
+                      }))}
+                    />
+                  </>
                 )}
-                <div className="ext-actions">
-                  <input
-                    placeholder="Tìm chứng từ, mã lô, nhóm…"
-                    value={filter}
-                    onChange={(e) => {
-                      search(e.target.value);
-                      setPage(0);
-                    }}
-                  />
-                  <b>{rows.length} dòng</b>
-                  <button
-                    disabled={shown === 0}
-                    onClick={() => setPage(shown - 1)}
-                  >
-                    Trước
-                  </button>
-                  {shown + 1}
-                  <button
-                    disabled={(shown + 1) * 60 >= rows.length}
-                    onClick={() => setPage(shown + 1)}
-                  >
-                    Sau
-                  </button>
-                </div>
-                <div className="ext-table">
-                  <table>
-                    <thead>
-                      <tr>
-                        {[
-                          "Ngày",
-                          "Nghiệp vụ",
-                          "Chứng từ",
-                          "Nội dung",
-                          "Lượng",
-                          "Hệ số / căn cứ",
-                          "Mã lô / SP",
-                          "",
-                        ].map((h) => (
-                          <th key={h}>{h}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {rows
-                        .slice(shown * 60, shown * 60 + 60)
-                        .map(({ item: i, n }) => (
-                          <tr key={n}>
-                            <td>{i.date}</td>
-                            <td>
-                              {kinds[i.kind]}
-                              <br />
-                              {options[i.kind][i.code]}
-                            </td>
-                            <td>{i.reference}</td>
-                            <td>
-                              {i.name}
-                              <br />
-                              {i.note}
-                            </td>
-                            <td>
-                              {i.quantity} {i.unit}
-                            </td>
-                            <td>
-                              {i.factor &&
-                                i.factor + " kg " + i.gas + " · GWP " + i.gwp}
-                              {i.captured !== "0"
-                                ? " · Thu hồi " + i.captured
-                                : ""}
-                              <br />
-                              {i.basis}
-                            </td>
-                            <td>{i.product}</td>
-                            <td>
-                              {writable && (
-                                <>
-                                  <button
-                                    onClick={() => {
-                                      if (
-                                        editing &&
-                                        !confirm("Bỏ dòng đang nhập?")
-                                      )
-                                        return;
-                                      setForm(i);
-                                      edit(n);
-                                    }}
-                                  >
-                                    Sửa
-                                  </button>{" "}
-                                  <button
-                                    disabled={editing}
-                                    onClick={() => {
-                                      if (
-                                        confirm(
-                                          "Bỏ dòng " +
-                                            i.reference +
-                                            " khỏi bản đang soạn?",
-                                        )
-                                      )
-                                        replace(
-                                          items.filter((_, p) => p !== n),
-                                        );
-                                    }}
-                                  >
-                                    Bỏ
-                                  </button>
-                                </>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      {!rows.length && (
-                        <tr>
-                          <td colSpan={8}>
-                            Chưa có dòng phù hợp. Thêm số liệu ở trên hoặc nhập
-                            tệp trong Kết nối.
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
               </>
             )}
             {pane === "report" && (
               <>
                 {summary ? (
                   <>
-                    {previewCore !== undefined && (
-                      <p>
-                        Tính thử với sổ gốc hiện tại. Tệp xuất dùng phiên bản đã
-                        lưu.
-                      </p>
-                    )}
-                    <SummaryView data={summary} core={reportCore ?? ""} />
-                    {manager && current && !dirty && (
-                      <div className="ext-actions">
-                        <a download href={link("csv")}>
-                          Báo cáo CSV
-                        </a>
-                        <a download href={link("json")}>
-                          Hồ sơ JSON
-                        </a>
-                        {current.state === "ACCEPTED" &&
-                          summary.goods.length > 0 &&
-                          book.core.year === "2026" && (
-                            <a
-                              href={link("cbam")}
-                              download
-                              onClick={(e) => {
-                                if (
-                                  !confirm(
-                                    "Cần có tệp CBAM-2026.xlsx trong thư mục kết nối. Chỉ điền thông tin cơ sở và mã hàng trên máy. Tiếp tục?",
-                                  )
-                                )
-                                  e.preventDefault();
-                              }}
-                            >
-                              Mẫu EU 2026 · điền một phần
+                    <SummaryView
+                      data={summary}
+                      core={reportCore ?? ""}
+                      preview={previewCore !== undefined}
+                      downloads={
+                        manager &&
+                        current &&
+                        !dirty && (
+                          <div className="ext-actions">
+                            <PrintButton
+                              build={() => ({
+                                title: "Kiểm kê mở rộng",
+                                company: client.name,
+                                site:
+                                  site.name + " · " + site.start.slice(0, 4),
+                                status:
+                                  (previewCore !== undefined
+                                    ? "Tính thử"
+                                    : labels[current.state] +
+                                      " · v" +
+                                      revision) + " · Đơn vị phát thải tCO₂e",
+                                head: [
+                                  "Nhóm / Chứng từ",
+                                  "Chỉ tiêu / Diễn giải",
+                                  "Kết quả",
+                                ],
+                                rows: [
+                                  [
+                                    "Sổ gốc",
+                                    "Đã khóa",
+                                    reportCore || "Chưa khóa",
+                                  ],
+                                  ["Bổ sung", "Trực tiếp", summary.direct],
+                                  ["Bổ sung", "Scope 3", summary.valueChain],
+                                  [
+                                    "Tổng",
+                                    "Tham khảo",
+                                    summary.combined ?? "Chưa khóa",
+                                  ],
+                                  ...summary.warnings.map(
+                                    (v) => ["Cảnh báo", v, ""] as PrintRow,
+                                  ),
+                                  ...Object.entries(summary.scope3).map(
+                                    ([k, v]) =>
+                                      ["Scope 3", options.S3[k], v] as PrintRow,
+                                  ),
+                                  ...Object.entries(summary.metrics).map(
+                                    ([k, v]) =>
+                                      [
+                                        "ESG",
+                                        options.ESG[k],
+                                        v + " " + (units[k] ?? "%"),
+                                      ] as PrintRow,
+                                  ),
+                                  ...Object.entries(summary.balances).map(
+                                    ([k, v]) => ["Số dư", k, v] as PrintRow,
+                                  ),
+                                  ...summary.products.map(
+                                    (v) =>
+                                      [
+                                        "Vòng đời · " + v.code,
+                                        v.output +
+                                          " " +
+                                          v.unit +
+                                          " · " +
+                                          v.total +
+                                          " tCO₂e",
+                                        v.intensity + " tCO₂e/" + v.unit,
+                                      ] as PrintRow,
+                                  ),
+                                  ...summary.goods.map(
+                                    (v) =>
+                                      [
+                                        "CBAM · " + v.code,
+                                        "CN " +
+                                          v.cn +
+                                          " · Sản xuất " +
+                                          v.tonnes +
+                                          " t · Nhập " +
+                                          v.imported +
+                                          " t",
+                                        "Trực tiếp " +
+                                          v.directPerTonne +
+                                          " · Gián tiếp " +
+                                          v.indirectPerTonne +
+                                          " tCO₂e/t",
+                                      ] as PrintRow,
+                                  ),
+                                  ...summary.rows.map(
+                                    ({ item: i, tonnes, balance }) =>
+                                      [
+                                        i.reference + " · " + i.date,
+                                        options[i.kind][i.code] +
+                                          " · " +
+                                          i.name +
+                                          (i.product ? " · " + i.product : "") +
+                                          " · " +
+                                          i.quantity +
+                                          " " +
+                                          i.unit,
+                                        tonnes ||
+                                          (balance ? "Số dư " + balance : "—"),
+                                      ] as PrintRow,
+                                  ),
+                                ],
+                              })}
+                            />
+                            <a download href={link("csv")}>
+                              Báo cáo CSV
                             </a>
-                          )}
-                      </div>
-                    )}
-                    <h3>Đối chiếu từng dòng</h3>
-                    <div className="ext-table">
-                      <table>
-                        <thead>
-                          <tr>
-                            <th>Chứng từ</th>
-                            <th>Nghiệp vụ</th>
-                            <th>Diễn giải</th>
-                            <th>tCO₂e</th>
-                            <th>Số dư</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {summary.rows.map((r, i) => (
-                            <tr key={i}>
-                              <td>{r.item.reference}</td>
-                              <td>{options[r.item.kind][r.item.code]}</td>
-                              <td>{r.item.name}</td>
-                              <td>{r.tonnes || "—"}</td>
-                              <td>{r.balance || "—"}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                            <a download href={link("json")}>
+                              Hồ sơ JSON
+                            </a>
+                            {current.state === "ACCEPTED" &&
+                              summary.goods.length > 0 &&
+                              book.core.year === "2026" && (
+                                <a
+                                  href={link("cbam")}
+                                  download
+                                  onClick={(e) => {
+                                    if (
+                                      !confirm(
+                                        "Cần có tệp CBAM-2026.xlsx trong thư mục kết nối. Chỉ điền thông tin cơ sở và mã hàng trên máy. Tiếp tục?",
+                                      )
+                                    )
+                                      e.preventDefault();
+                                  }}
+                                >
+                                  Mẫu EU 2026 · điền một phần
+                                </a>
+                              )}
+                          </div>
+                        )
+                      }
+                    />
                   </>
                 ) : (
                   <p>Chọn Tính thử để xem kết quả trước khi lưu.</p>
@@ -704,36 +772,102 @@ export function Supplement({ base, site, client, notify }: Context) {
             )}
             {pane === "history" && (
               <>
-                <h3>Lịch sử phiên bản</h3>
-                {book.history.map((v) => (
-                  <article key={v.revision}>
-                    <button onClick={() => safeRead(v.revision)}>
-                      Xem v{v.revision}
-                    </button>{" "}
-                    {labels[v.state]} ·{" "}
-                    {new Date(v.created_at).toLocaleString("vi-VN")} ·{" "}
-                    {v.reason}
-                    <small>
-                      Người ghi {v.actor} · SHA-256 {v.digest}
-                    </small>
-                  </article>
-                ))}
+                <Sheet
+                  columns={[
+                    "Phiên bản",
+                    "Trạng thái",
+                    "Thời điểm",
+                    "Lý do",
+                    "Người ghi",
+                    "SHA-256",
+                    "Thao tác",
+                  ]}
+                  widths={[12, 13, 19, 23, 13, 12, 8]}
+                  rows={book.history.map((v) => ({
+                    cells: [
+                      "v" + v.revision,
+                      labels[v.state],
+                      new Date(v.created_at).toLocaleString("vi-VN"),
+                      v.reason,
+                      v.actor,
+                      v.digest,
+                    ],
+                    tools: (
+                      <span className="ext-tool">
+                        <button
+                          onClick={() => {
+                            if (!pending || confirm("Bỏ thay đổi chưa lưu?"))
+                              void run(async () => {
+                                await read(v.revision);
+                                select("report");
+                              });
+                          }}
+                        >
+                          Xem
+                        </button>
+                      </span>
+                    ),
+                  }))}
+                  offset={historyPage}
+                  go={changeHistory}
+                  empty="Chưa có phiên bản đã lưu."
+                />
               </>
             )}
             {pane === "exchange" && (
-              <div className="ext-exchange">
+              <div
+                className="ext-exchange"
+                data-view={
+                  channel === "files" && !writable ? "config" : channel
+                }
+              >
+                <div className="ext-actions ext-groups">
+                  {Object.entries({
+                    ...(writable ? { files: "Nhập tệp" } : {}),
+                    config: "Cấu hình và hệ số",
+                    ...(manager ? { invoice: "Hóa đơn" } : {}),
+                    lan: "Thư mục LAN",
+                  }).map(([k, t]) => (
+                    <button
+                      key={k}
+                      aria-pressed={
+                        k ===
+                        (channel === "files" && !writable ? "config" : channel)
+                      }
+                      onClick={() => setChannel(k)}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
                 {writable && (
-                  <article>
+                  <article data-card="files">
                     <h3>MISA, SAP và ERP · nhập Excel hoặc CSV</h3>
                     <p>
-                      Chọn loại, nhóm và hệ số mặc định ở Nhập liệu. Tệp phải có
-                      ngày, số chứng từ, diễn giải, số lượng, đơn vị. Chọn bảng
-                      đầu tiên, mỗi dòng một hoạt động.
+                      Chọn loại, nhóm và hệ số mặc định ở Nhập liệu → Thêm mới.
+                      Tệp phải có ngày, số chứng từ, diễn giải, số lượng, đơn
+                      vị. Chọn bảng đầu tiên, mỗi dòng một hoạt động.
                     </p>
                     <code>{header}</code>
                     <p>
                       Hiện chọn {kinds[line]} · {options[line][form.code]}
                     </p>
+                    <label>
+                      Kiểu số trong tệp{" "}
+                      <select
+                        name="numbers"
+                        value={numbers}
+                        onChange={(e) =>
+                          setNumbers(e.target.value as NumberStyle)
+                        }
+                      >
+                        <option value="auto">Tự nhận biết</option>
+                        <option value="comma">1.234,5 · kiểu Việt Nam</option>
+                        <option value="dot">
+                          1,234.5 · dấu chấm thập phân
+                        </option>
+                      </select>
+                    </label>
                     <input
                       aria-label="Nhập ERP"
                       type="file"
@@ -744,7 +878,12 @@ export function Supplement({ base, site, client, notify }: Context) {
                         e.target.value = "";
                         if (file)
                           void run(async () => {
-                            const imported = await importRows(file, form);
+                            const imported = await importRows(
+                              file,
+                              form,
+                              numbers,
+                              known.current,
+                            );
                             const next = items.concat(imported);
                             const result = await request(url, {
                               action: "PREVIEW",
@@ -762,7 +901,7 @@ export function Supplement({ base, site, client, notify }: Context) {
                     />
                   </article>
                 )}
-                <article>
+                <article data-card="config">
                   <h3>
                     {connectionError
                       ? "Lỗi cấu hình"
@@ -813,9 +952,10 @@ export function Supplement({ base, site, client, notify }: Context) {
                       : "Chưa nhận danh mục hệ số từ nguồn cấu hình."}{" "}
                     Hệ số mới chỉ áp dụng khi được chọn cho dòng nhập mới.
                   </p>
+                  {factorError && <p role="alert">{factorError}</p>}
                 </article>
                 {manager && (
-                  <article>
+                  <article data-card="invoice">
                     <h3>Hóa đơn trực tiếp</h3>
                     <p>
                       Nhận tệp vào hàng chờ xác minh. Cần cấu hình dịch vụ và
@@ -857,7 +997,7 @@ export function Supplement({ base, site, client, notify }: Context) {
                     </div>
                   </article>
                 )}
-                <article>
+                <article data-card="lan">
                   <h3>Đồng bộ qua thư mục LAN</h3>
                   <p>
                     Chỉ trao đổi các dòng đã duyệt theo mã số thuế, mã cơ sở và
@@ -934,57 +1074,64 @@ export function Supplement({ base, site, client, notify }: Context) {
               </div>
             )}
           </div>
-          <div className="ext-actions ext-bottom">
-            {writable && (
-              <button
-                disabled={busy}
-                onClick={() => run(() => action("PREVIEW"))}
-              >
-                Tính thử
-              </button>
-            )}
-            {!old && (writable || manager) && (
-              <input
-                placeholder="Lý do lưu hoặc quyết định"
-                maxLength={500}
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-              />
-            )}
-            {writable && (
-              <button disabled={busy} onClick={() => run(() => action("SAVE"))}>
-                Lưu nháp
-              </button>
-            )}
-            {editor && writable && (
-              <button
-                className="primary"
-                disabled={busy}
-                onClick={() => run(() => action("SUBMIT"))}
-              >
-                Gửi duyệt
-              </button>
-            )}
-            {manager && !old && current?.state === "REVIEW" && (
-              <>
+          {!entering && (
+            <div className="ext-actions ext-bottom">
+              {writable && (
                 <button
                   disabled={busy}
-                  onClick={() => run(() => action("RETURN"))}
+                  onClick={() => run(() => action("PREVIEW"))}
                 >
-                  Trả lại
+                  Tính thử
                 </button>
+              )}
+              {!old && (writable || manager) && (
+                <input
+                  placeholder="Lý do lưu hoặc quyết định"
+                  maxLength={500}
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                />
+              )}
+              {writable && (
                 <button
                   disabled={busy}
+                  onClick={() => run(() => action("SAVE"))}
+                >
+                  Lưu nháp
+                </button>
+              )}
+              {editor && writable && (
+                <button
                   className="primary"
-                  onClick={() => run(() => action("ACCEPT"))}
+                  disabled={busy}
+                  onClick={() => run(() => action("SUBMIT"))}
                 >
-                  Duyệt phiên bản
+                  Gửi duyệt
                 </button>
-              </>
-            )}
-            {old && <button onClick={() => safeRead()}>Về bản mới nhất</button>}
-            {busy && <small>Đang xử lý…</small>}
-          </div>
+              )}
+              {manager && !old && current?.state === "REVIEW" && (
+                <>
+                  <button
+                    disabled={busy}
+                    onClick={() => run(() => action("RETURN"))}
+                  >
+                    Trả lại
+                  </button>
+                  <button
+                    disabled={busy}
+                    className="primary"
+                    onClick={() => run(() => action("ACCEPT"))}
+                  >
+                    Duyệt phiên bản
+                  </button>
+                </>
+              )}
+              {old && (
+                <button onClick={() => safeRead()}>Về bản mới nhất</button>
+              )}
+              {busy && <small>Đang xử lý…</small>}
+            </div>
+          )}
         </>
       )}
     </section>

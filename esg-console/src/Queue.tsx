@@ -1,3 +1,4 @@
+import { Pager, pagination, useCapacity } from "./Paging";
 import { useState, useEffect } from "react";
 import { Upload, FileText, Inbox, Check, Search, History } from "lucide-react";
 import { request, type Context } from "./api";
@@ -80,6 +81,7 @@ export function Queue(context: Context) {
       clearTimeout(t);
     };
   }, [tick]);
+  const { size, measure } = useCapacity(54, 0);
   const list = rows.filter(
       (p) =>
         (!filter || label(p) === filter) &&
@@ -96,6 +98,8 @@ export function Queue(context: Context) {
           .includes(query.trim().toLowerCase()),
     ),
     selected = list.find((r) => r.id === id) || list[0];
+  const range = pagination(list.length, size, list.indexOf(selected));
+  const [checkPage, checkTab] = useState(0);
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (
@@ -266,25 +270,30 @@ export function Queue(context: Context) {
         ))}
       {selected ? (
         <div className="queue panel">
-          <section>
-            {list.map((p) => (
-              <button
-                key={p.id}
-                className={selected.id === p.id ? "item chosen" : "item"}
-                onClick={() => select(p.id)}
-              >
-                <FileText size={16} />
-                <b>{p.filename}</b>
-                <small>
-                  {p.fields.number} · {p.fields.line}
-                </small>
-                <span
-                  className={"tag " + (label(p) !== "Đã ghi sổ" ? "warn" : "")}
+          <section className="queue-pages">
+            <div ref={measure} className="queue-list">
+              {list.slice(range.start, range.end).map((p) => (
+                <button
+                  key={p.id}
+                  className={selected.id === p.id ? "item chosen" : "item"}
+                  onClick={() => select(p.id)}
                 >
-                  {label(p)}
-                </span>
-              </button>
-            ))}
+                  <FileText size={16} />
+                  <b>{p.filename}</b>
+                  <small>
+                    {p.fields.number} · {p.fields.line}
+                  </small>
+                  <span
+                    className={
+                      "tag " + (label(p) !== "Đã ghi sổ" ? "warn" : "")
+                    }
+                  >
+                    {label(p)}
+                  </span>
+                </button>
+              ))}
+            </div>
+            <Pager compact range={range} go={(n) => select(list[n].id)} />
           </section>
           <Viewer
             key={
@@ -294,11 +303,18 @@ export function Queue(context: Context) {
             }
             url={base + "/documents/" + selected.document_id}
             locator={selected.fields.locator}
-            focus={() => document.getElementById("quantity")?.focus()}
+            focus={() => {
+              checkTab(0);
+              requestAnimationFrame(() =>
+                document.getElementById("quantity")?.focus(),
+              );
+            }}
           />
           <Verify
             key={selected.id + selected.revision + selected.approved}
             {...context}
+            checkPage={checkPage}
+            checkTab={checkTab}
             row={selected}
             refresh={refresh}
           />
@@ -315,13 +331,15 @@ export function Queue(context: Context) {
 }
 function Verify({
   row: p,
+  checkPage,
+  checkTab,
   base,
   notify,
   refresh,
   client,
   user,
   site,
-}: Context & { row: Row }) {
+}: Context & { row: Row; checkPage: number; checkTab: (n: number) => void }) {
   const f = p.fields,
     i = p.inputs;
   const start = i?.Start || f.day || site.start;
@@ -419,6 +437,29 @@ function Verify({
         )}
         <span className="tag">{Math.round(f.confidence * 100)}%</span>
       </div>
+      <div className="check-tabs">
+        <button
+          type="button"
+          aria-pressed={checkPage === 0}
+          onClick={() => checkTab(0)}
+        >
+          Chứng từ
+        </button>
+        <button
+          type="button"
+          aria-pressed={checkPage === 1}
+          onClick={() => checkTab(1)}
+        >
+          Kỳ & hệ số
+        </button>
+        <button
+          type="button"
+          aria-pressed={checkPage === 2}
+          onClick={() => checkTab(2)}
+        >
+          Ghi chú
+        </button>
+      </div>
       {history && (
         <div className="versions">
           {history.map((h) => (
@@ -459,129 +500,102 @@ function Verify({
             .join(" · ")}
         </small>
       )}
-      <fieldset disabled={p.frozen || (!p.revision && p.linked)}>
+      <fieldset
+        disabled={p.frozen || (!p.revision && p.linked)}
+        onInvalid={(e) => {
+          const target = e.target as HTMLElement;
+          if (!target.closest("[hidden]")) return;
+          const page = target
+            .closest("[data-check]")
+            ?.getAttribute("data-check");
+          if (page) {
+            checkTab(Number(page));
+            requestAnimationFrame(() => target.focus());
+          }
+        }}
+      >
         <fieldset disabled={reviewer}>
-          {fields.map(([name, label]) => (
-            <label key={name}>
-              {label}
+          <div className="check-part" hidden={checkPage !== 0} data-check="0">
+            {fields.map(([name, label]) => (
+              <label key={name}>
+                {label}
+                <input
+                  id={name}
+                  name={name}
+                  required
+                  defaultValue={
+                    i?.[name[0].toUpperCase() + name.slice(1)] ?? f[name]
+                  }
+                />
+              </label>
+            ))}
+            <small>
+              Gốc · {f.quantity} {f.unit} · {f.category}
+            </small>
+          </div>
+          <div className="check-part" hidden={checkPage !== 1} data-check="1">
+            <label>
+              Nguồn
+              <select
+                name="category"
+                value={category}
+                onChange={(e) => pick(e.target.value)}
+                required
+              >
+                <option value="">Chọn nguồn</option>
+                {(live
+                  ? Object.keys(sourceName).filter((x) =>
+                      site.profile.expected.includes(x),
+                    )
+                  : ["GRID", "DO", "FREIGHT", "R32", "R410A", "R134A"]
+                ).map((x) => (
+                  <option key={x} value={x}>
+                    {live ? sourceName[x] : x}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Từ ngày
+              <input name="start" type="date" required defaultValue={start} />
+            </label>
+            <label>
+              Đến (loại trừ)
               <input
-                id={name}
-                name={name}
+                name="end"
+                type="date"
                 required
                 defaultValue={
-                  i?.[name[0].toUpperCase() + name.slice(1)] ?? f[name]
+                  i?.End || (!isNaN(+end) ? end.toISOString().slice(0, 10) : "")
                 }
               />
             </label>
-          ))}
-          <small>
-            Gốc · {f.quantity} {f.unit} · {f.category}
-          </small>
-          <label>
-            Nguồn
-            <select
-              name="category"
-              value={category}
-              onChange={(e) => pick(e.target.value)}
-              required
-            >
-              <option value="">Chọn nguồn</option>
-              {(live
-                ? Object.keys(sourceName).filter((x) =>
-                    site.profile.expected.includes(x),
-                  )
-                : ["GRID", "DO", "FREIGHT", "R32", "R410A", "R134A"]
-              ).map((x) => (
-                <option key={x} value={x}>
-                  {live ? sourceName[x] : x}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Từ ngày
-            <input name="start" type="date" required defaultValue={start} />
-          </label>
-          <label>
-            Đến (loại trừ)
-            <input
-              name="end"
-              type="date"
-              required
-              defaultValue={
-                i?.End || (!isNaN(+end) ? end.toISOString().slice(0, 10) : "")
-              }
-            />
-          </label>
-          <label>
-            Chất lượng
-            <select name="quality" defaultValue={i?.Quality || "INVOICED"}>
-              <option value="INVOICED">Hóa đơn</option>
-              <option value="MEASURED">Đo trực tiếp</option>
-              <option value="ESTIMATED">Ước tính · Cần duyệt</option>
-            </select>
-          </label>
-          <label>
-            Sai số (%)
-            <input
-              type="number"
-              name="uncertainty"
-              min="0"
-              max="10000"
-              step="any"
-              defaultValue={i?.Uncertainty ?? ""}
-            />
-          </label>
-          {live && (category.startsWith("R") || category === "FREIGHT") && (
-            <>
-              <small>
-                {category === "FREIGHT"
-                  ? "Nhập tấn-km thuê ngoài. Đối chiếu hệ số theo kỳ."
-                  : "Chỉ nhập kg thất thoát đã xác minh, không dùng trực tiếp lượng môi chất mua."}
-              </small>
-              <label>
-                Căn cứ
-                <input
-                  name="basis"
-                  required
-                  minLength={5}
-                  defaultValue={i?.Basis ?? ""}
-                />
-              </label>
-            </>
-          )}
-          {live &&
-            category &&
-            !category.startsWith("R") &&
-            category !== "FREIGHT" &&
-            category !== "GRID" && (
+            <label>
+              Chất lượng
+              <select name="quality" defaultValue={i?.Quality || "INVOICED"}>
+                <option value="INVOICED">Hóa đơn</option>
+                <option value="MEASURED">Đo trực tiếp</option>
+                <option value="ESTIMATED">Ước tính · Cần duyệt</option>
+              </select>
+            </label>
+            <label>
+              Sai số (%)
+              <input
+                type="number"
+                name="uncertainty"
+                min="0"
+                max="10000"
+                step="any"
+                defaultValue={i?.Uncertainty ?? ""}
+              />
+            </label>
+            {live && (category.startsWith("R") || category === "FREIGHT") && (
               <>
                 <small>
-                  Nhập NCV cho kg, tấn hoặc lít. Với lít, bổ sung khối lượng
-                  riêng. Có thể nhập trực tiếp TJ.
+                  {category === "FREIGHT"
+                    ? "Nhập tấn-km thuê ngoài. Đối chiếu hệ số theo kỳ."
+                    : "Chỉ nhập kg thất thoát đã xác minh, không dùng trực tiếp lượng môi chất mua."}
                 </small>
-                <label>
-                  kg/L
-                  <input
-                    name="density"
-                    type="number"
-                    min="0.00001"
-                    max="2"
-                    step="any"
-                    defaultValue={i?.Density ?? ""}
-                  />
-                </label>
-                <label>
-                  NCV (MJ/kg)
-                  <input
-                    name="ncv"
-                    type="number"
-                    step="any"
-                    min="0.00001"
-                    max="100"
-                    defaultValue={i?.Ncv ?? ""}
-                  />
-                </label>
                 <label>
                   Căn cứ
                   <input
@@ -593,38 +607,87 @@ function Verify({
                 </label>
               </>
             )}
-          <label>
-            Bộ hệ số
-            <select name="edition" defaultValue={i?.Edition}>
-              {live ? (
-                <option>{site.profile.edition}</option>
-              ) : (
+            {live &&
+              category &&
+              !category.startsWith("R") &&
+              category !== "FREIGHT" &&
+              category !== "GRID" && (
                 <>
-                  <option>TEST-v1</option>
-                  <option>TEST-v2</option>
+                  <small>
+                    Nhập NCV cho kg, tấn hoặc lít. Với lít, bổ sung khối lượng
+                    riêng. Có thể nhập trực tiếp TJ.
+                  </small>
+                  <label>
+                    kg/L
+                    <input
+                      name="density"
+                      type="number"
+                      min="0.00001"
+                      max="2"
+                      step="any"
+                      defaultValue={i?.Density ?? ""}
+                    />
+                  </label>
+                  <label>
+                    NCV (MJ/kg)
+                    <input
+                      name="ncv"
+                      type="number"
+                      step="any"
+                      min="0.00001"
+                      max="100"
+                      defaultValue={i?.Ncv ?? ""}
+                    />
+                  </label>
+                  <label>
+                    Căn cứ
+                    <input
+                      name="basis"
+                      required
+                      minLength={5}
+                      defaultValue={i?.Basis ?? ""}
+                    />
+                  </label>
                 </>
               )}
-            </select>
-          </label>
+            <label>
+              Bộ hệ số
+              <select name="edition" defaultValue={i?.Edition}>
+                {live ? (
+                  <option>{site.profile.edition}</option>
+                ) : (
+                  <>
+                    <option>TEST-v1</option>
+                    <option>TEST-v2</option>
+                  </>
+                )}
+              </select>
+            </label>
+          </div>
         </fieldset>
-        {live && (
-          <small>
-            {reviewer
-              ? "HSE chỉ duyệt dữ liệu do nhân viên gửi."
-              : "Các dòng doanh nghiệp cần ghi căn cứ và được HSE duyệt."}
-          </small>
-        )}
-        {p.reason && (
-          <small>
-            {p.reason} {p.decision_reason}
-          </small>
-        )}
+        <div className="check-part" data-check="2" hidden={checkPage !== 2}>
+          {live && (
+            <small>
+              {reviewer
+                ? "HSE chỉ duyệt dữ liệu do nhân viên gửi."
+                : "Các dòng doanh nghiệp cần ghi căn cứ và được HSE duyệt."}
+            </small>
+          )}
+          {p.reason && (
+            <small>
+              {p.reason} {p.decision_reason}
+            </small>
+          )}
+          {!live && !p.reason && <small>Không có ghi chú trước đó.</small>}
+        </div>
         <textarea
+          data-check="2"
+          hidden={checkPage !== 2 && (!live || p.frozen)}
           required={live}
           name="reason"
           placeholder="Lý do điều chỉnh hoặc phê duyệt"
         />
-        {!reviewer && (
+        {!reviewer && !p.frozen && (
           <button disabled={busy} className="primary">
             <Check size={15} />
             {i ? "Ghi phiên bản mới" : "Xác nhận"}

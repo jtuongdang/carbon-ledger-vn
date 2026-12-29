@@ -1,0 +1,131 @@
+.ledger-detail {
+  width: min(900px, 94vw);
+  height: min(590px, 88dvh);
+  margin: auto;
+  background: #fff;
+  overflow: hidden;
+}
+.ledger-detail[open] {
+  display: flex;
+  flex-direction: column;
+}
+.ledger-detail-heading {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  background: #eaf2fc;
+  color: #194769;
+  flex: none;
+}
+.ledger-detail-heading > svg {
+  flex-shrink: 0;
+}
+.ledger-detail-heading > div {
+  flex: 1;
+  min-width: 0;
+}
+.ledger-detail-heading h2 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.ledger-detail-heading small {
+  color: #42617a;
+  font-size: 12px;
+}
+.ledger-detail-tabs {
+  display: flex;
+  gap: 5px;
+  background: #f6f9fd;
+  padding: 6px 12px;
+  border-bottom: 1px solid #d9e5f0;
+}
+.ledger-detail-tabs [aria-pressed="true"] {
+  background: #185f9c;
+  border-color: #15558d;
+  color: white;
+}
+.ledger-detail-body {
+  min-height: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  flex: 1;
+}
+.ledger-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  margin: 0;
+}
+.ledger-fields > div {
+  border: 1px solid #d5e0ec;
+  border-radius: 5px;
+  background: #f7fafd;
+  min-width: 0;
+  padding: 6px 10px;
+}
+.ledger-fields dt {
+  color: #43617a;
+  font-size: 12px;
+  font-weight: 550;
+}
+.ledger-fields dd {
+  margin: 2px 0 0;
+  font-weight: 580;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.ledger-detail .ledger-note {
+  display: grid;
+  grid-template-columns: 94px minmax(0, 1fr);
+  margin: 9px 0 0;
+  padding: 7px 10px;
+  border-top: 1px solid #dbe5ee;
+  color: #314d65;
+  overflow-wrap: anywhere;
+}
+.ledger-detail .calc {
+  margin: 0;
+  padding: 9px 12px;
+}
+.ledger-detail .calc > b {
+  display: block;
+  font-size: 16px;
+  margin-bottom: 7px;
+}
+.ledger-detail-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 13px;
+  background: #f3f7fc;
+  border-top: 1px solid var(--line);
+}
+.ledger-detail-footer .page-bar {
+  border: 0;
+  padding: 0;
+}
+.ledger-source {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.ledger-source .viewer {
+  min-height: 0;
+  flex: 1;
+  border: 1px solid var(--line);
+}
+.ledger-source .paper {
+  min-height: 0;
+}
+.ledger-source code {
+  font-size: 12px;
+  color: #496477;
+  user-select: text;
+}
+.ledger-filename {
+  overflow-wrap: anywhere;
+}

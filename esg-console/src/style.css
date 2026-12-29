@@ -415,8 +415,7 @@ dialog {
   color: #1e3349;
   min-width: min(370px, 92vw);
 }
-dialog::backdrop,
-.shade {
+dialog::backdrop {
   background: #0d203846;
 }
 dialog form {
@@ -693,34 +692,6 @@ tbody tr:focus {
 }
 .grid tr {
   cursor: pointer;
-}
-.shade {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-}
-.drawer {
-  position: absolute;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  width: min(575px, 100%);
-  background: white;
-  overflow: auto;
-  padding: 14px;
-  box-shadow: -8px 0 35px #0d3d2a24;
-}
-.drawer .bar {
-  margin: -14px -14px 12px;
-}
-.drawer .bar button {
-  margin-left: auto;
-}
-.drawer .viewer {
-  height: 410px;
-}
-.drawer p {
-  margin: 9px 0;
 }
 .calc {
   padding: 8px 10px;

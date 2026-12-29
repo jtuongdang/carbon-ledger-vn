@@ -5,3 +5,10 @@ ipcRenderer.on("workspace", (_event, action) => {
       new CustomEvent("carbon-workspace", { detail: action }),
     );
 });
+
+if (process.isMainFrame && location.origin.startsWith("http://127.0.0.1:")) {
+  require("electron").contextBridge.exposeInMainWorld(
+    "carbonExport",
+    (kind, bytes) => ipcRenderer.invoke("carbon-save-report", kind, bytes),
+  );
+}

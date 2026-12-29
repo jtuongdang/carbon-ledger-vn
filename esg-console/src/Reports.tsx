@@ -1,6 +1,9 @@
+import { PrintButton } from "./PrintPreview";
+import type { PrintRow } from "./printOffice";
+import { Pager, pagination, useCapacity } from "./Paging";
 import { Products, type Product } from "./Products";
 import { Journal } from "./Journal";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -47,6 +50,9 @@ export function Reports({
   trace,
   queue,
 }: Context & { trace: (key: string) => void; queue: () => void }) {
+  const permission = useRef<HTMLDialogElement>(null);
+  const [offset, move] = useState(0);
+  const { size, measure } = useCapacity(32, 0);
   const [data, set] = useState<Data>(),
     [jobs, save] = useState<Job[]>([]),
     [grants, permissions] = useState<Grant[]>([]);
@@ -134,6 +140,12 @@ export function Reports({
   if (!data) return <p>Đang kiểm tra…</p>;
   const { report, input } = data.snapshot,
     root = base + "/runs/" + data.run;
+  const entries = Object.entries(data.display.lines);
+  const range = pagination(
+    entries.length + report.allocations.length,
+    size,
+    offset,
+  );
   return (
     <>
       <Summary data={data} />
@@ -143,6 +155,11 @@ export function Reports({
             <div className="tools">
               <h3>Kiểm tra trước khi khóa</h3>
               <span className="tag">{input.rows.length} hoạt động</span>
+              {data.run && manager && (
+                <button onClick={() => permission.current?.showModal()}>
+                  Thẩm định
+                </button>
+              )}
               <button onClick={() => reload((t) => t + 1)}>
                 <RefreshCw size={14} />
                 Kiểm tra lại
@@ -180,116 +197,146 @@ export function Reports({
                 </p>
               ))}
             </section>
-            <h3>Chỉ tiêu phát thải</h3>
-            {Object.entries(data.display.lines).map(([key, value]) => (
-              <div key={key} className="line">
-                <button
-                  className="link"
-                  title="Truy ngược đến sổ phát thải"
-                  onClick={() => trace(key)}
+            <div className="report-sub">
+              <h3>Chỉ tiêu phát thải</h3>
+              {range.pages > 1 && <Pager compact range={range} go={move} />}
+            </div>
+            <div className="indicator-rows" ref={measure}>
+              {entries.map(([key, value], n) => (
+                <div
+                  key={key}
+                  className={
+                    "line" +
+                    (n < range.start || n >= range.end ? " ov-other" : "")
+                  }
                 >
-                  {key}
-                </button>
-                <b>{fmt(value)} tCO₂e</b>
-              </div>
-            ))}
-            {report.allocations.map((a) => (
-              <div className="line" key={a.product.code}>
-                CN {a.product.cn} · {a.product.code} ·{" "}
-                {fmt(a.product.ratio * 100)}%<b>{fmt(a.intensity)} tCO₂e/t</b>
-              </div>
-            ))}
-          </div>
-          {data.run && manager && (
-            <div className="panel card">
-              <h3>Quyền thẩm định</h3>
-              <div className="bar">
-                auditor · Chỉ đọc
-                <select
-                  aria-label="Thời hạn"
-                  value={hours}
-                  onChange={(e) => duration(Number(e.target.value))}
+                  <button
+                    className="link"
+                    title="Truy ngược đến sổ phát thải"
+                    onClick={() => trace(key)}
+                  >
+                    {key}
+                  </button>
+                  <b>{fmt(value)} tCO₂e</b>
+                </div>
+              ))}
+              {report.allocations.map((a, n) => (
+                <div
+                  className={
+                    "line" +
+                    (entries.length + n < range.start ||
+                    entries.length + n >= range.end
+                      ? " ov-other"
+                      : "")
+                  }
+                  key={a.product.code}
                 >
-                  {[1, 8, 24, 72, 168].map((h) => (
-                    <option key={h} value={h}>
-                      {h} giờ
-                    </option>
-                  ))}
-                </select>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={original}
-                    onChange={(e) => permit(e.target.checked)}
-                  />{" "}
-                  Cho tải chứng từ gốc
-                </label>
-              </div>
-              <button
-                disabled={busy}
-                onClick={() =>
-                  action(async () => {
-                    await request(root + "/grants", {
-                      subject: auditor,
-                      hours,
-                      allowOriginal: original,
-                    });
-                    permit(false);
-                  })
-                }
-              >
-                {original
-                  ? "Cấp quyền xem và tải bản gốc"
-                  : "Cấp quyền xem số liệu"}
-              </button>
-              {grants.map((g) => (
-                <div key={g.id} className="grant">
-                  <input
-                    readOnly
-                    aria-label="Liên kết thẩm định"
-                    onFocus={(e) => e.target.select()}
-                    value={
-                      location.origin + "/?review=" + client.id + "/" + g.id
-                    }
-                  />
-                  <button
-                    onClick={() =>
-                      navigator.clipboard
-                        .writeText(
-                          location.origin +
-                            "/?review=" +
-                            client.id +
-                            "/" +
-                            g.id,
-                        )
-                        .then(() => notify("Đã sao chép liên kết"))
-                        .catch(() =>
-                          notify("Chọn liên kết và nhấn ⌘C để sao chép."),
-                        )
-                    }
-                  >
-                    Sao chép liên kết
-                  </button>
-                  <small>
-                    {g.allow_original ? "Kèm tệp gốc" : "Chỉ số liệu"} ·{" "}
-                    {new Date(g.expires_at).toLocaleString("vi-VN")}
-                  </small>
-                  <button
-                    disabled={busy}
-                    onClick={() =>
-                      action(async () => {
-                        await request(base + "/grants/" + g.id + "/revoke", {});
-                      })
-                    }
-                  >
-                    Thu hồi
-                  </button>
+                  CN {a.product.cn} · {a.product.code} ·{" "}
+                  {fmt(a.product.ratio * 100)}%<b>{fmt(a.intensity)} tCO₂e/t</b>
                 </div>
               ))}
             </div>
+          </div>
+          {data.run && manager && (
+            <dialog className="permissions-dialog" ref={permission}>
+              <div className="panel card">
+                <h3>
+                  Quyền thẩm định{" "}
+                  <button onClick={() => permission.current?.close()}>
+                    Đóng
+                  </button>
+                </h3>
+                <div className="bar">
+                  auditor · Chỉ đọc
+                  <select
+                    aria-label="Thời hạn"
+                    value={hours}
+                    onChange={(e) => duration(Number(e.target.value))}
+                  >
+                    {[1, 8, 24, 72, 168].map((h) => (
+                      <option key={h} value={h}>
+                        {h} giờ
+                      </option>
+                    ))}
+                  </select>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={original}
+                      onChange={(e) => permit(e.target.checked)}
+                    />{" "}
+                    Cho tải chứng từ gốc
+                  </label>
+                </div>
+                <button
+                  disabled={busy}
+                  onClick={() =>
+                    action(async () => {
+                      await request(root + "/grants", {
+                        subject: auditor,
+                        hours,
+                        allowOriginal: original,
+                      });
+                      permit(false);
+                    })
+                  }
+                >
+                  {original
+                    ? "Cấp quyền xem và tải bản gốc"
+                    : "Cấp quyền xem số liệu"}
+                </button>
+                {grants.map((g) => (
+                  <div key={g.id} className="grant">
+                    <input
+                      readOnly
+                      aria-label="Liên kết thẩm định"
+                      onFocus={(e) => e.target.select()}
+                      value={
+                        location.origin + "/?review=" + client.id + "/" + g.id
+                      }
+                    />
+                    <button
+                      onClick={() =>
+                        navigator.clipboard
+                          .writeText(
+                            location.origin +
+                              "/?review=" +
+                              client.id +
+                              "/" +
+                              g.id,
+                          )
+                          .then(() => notify("Đã sao chép liên kết"))
+                          .catch(() =>
+                            notify("Chọn liên kết và nhấn ⌘C để sao chép."),
+                          )
+                      }
+                    >
+                      Sao chép liên kết
+                    </button>
+                    <small>
+                      {g.allow_original ? "Kèm tệp gốc" : "Chỉ số liệu"} ·{" "}
+                      {new Date(g.expires_at).toLocaleString("vi-VN")}
+                    </small>
+                    <button
+                      disabled={busy}
+                      onClick={() =>
+                        action(async () => {
+                          await request(
+                            base + "/grants/" + g.id + "/revoke",
+                            {},
+                          );
+                        })
+                      }
+                    >
+                      Thu hồi
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </dialog>
           )}
         </div>
-        <div className="panel card">
+        <div className="panel card report-files">
           <h3>
             <Lock size={16} /> {data.run ? "Đã khóa kỳ" : "Kỳ đang mở"}
           </h3>
@@ -318,7 +365,62 @@ export function Reports({
             </small>
           )}
           {manager && <Journal base={base} />}
-          <code>{data.checksum || data.input_hash}</code>
+          <details>
+            <summary>Mã kiểm tra dữ liệu</summary>
+            <code>{data.checksum || data.input_hash}</code>
+          </details>
+          {(!client.business || manager) && (
+            <PrintButton
+              build={() => ({
+                title: "Báo cáo phát thải",
+                company: client.name,
+                site: site.name + " · " + site.start.slice(0, 4),
+                status:
+                  (data.run ? "Đã khóa" : "Dự thảo chưa khóa") +
+                  " · " +
+                  input.rows.length +
+                  " hoạt động · " +
+                  report.blockers.length +
+                  " lỗi chặn · " +
+                  report.warnings.length +
+                  " cảnh báo",
+                head: ["Hạng mục", "Nội dung", "Giá trị"],
+                rows: [
+                  ["Kiểm kê", "Tổng phát thải", data.display.total + " tCO₂e"],
+                  ...Object.entries(data.display.scopes).map(
+                    ([k, v]) =>
+                      ["Phạm vi", "Scope " + k, v + " tCO₂e"] as PrintRow,
+                  ),
+                  ...entries.map(
+                    ([k, v]) => ["Chỉ tiêu", k, v + " tCO₂e"] as PrintRow,
+                  ),
+                  ...report.allocations.map(
+                    (a) =>
+                      [
+                        "CN " + a.product.cn,
+                        a.product.code,
+                        fmt(a.intensity) + " tCO₂e/t",
+                      ] as PrintRow,
+                  ),
+                  ...report.blockers.map(
+                    (x) => ["Lỗi chặn", explain(x), ""] as PrintRow,
+                  ),
+                  ...report.warnings.map(
+                    (x) => ["Cảnh báo", explain(x), ""] as PrintRow,
+                  ),
+                  ...input.rows.map(
+                    (r) =>
+                      [
+                        r.number + " · " + r.start,
+                        r.category + " · " + r.quantity + " " + r.unit,
+                        (data.display.activities[r.id] ?? "—") + " tCO₂e",
+                      ] as PrintRow,
+                  ),
+                  ["Đối chiếu", data.checksum || data.input_hash, ""],
+                ],
+              })}
+            />
+          )}
           {data.run ? (
             <>
               <button

@@ -1,7 +1,10 @@
-import { useEffect, useState } from "react";
+import { PrintButton } from "./PrintPreview";
+import { Pager, pagination, useCapacity } from "./Paging";
+import { useEffect, useLayoutEffect, useId, useRef, useState } from "react";
 import { LockKeyhole, Search, ShieldCheck, X, FileSearch } from "lucide-react";
 import { type Context, request } from "./api";
 import { Viewer } from "./Viewer";
+import "./ledger-detail.css";
 const formatter = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 12 });
 export const fmt = (n: number | string) => formatter.format(n as number);
 const qualityNames: Record<string, string> = {
@@ -107,6 +110,7 @@ export function Summary({ data }: { data: Data }) {
 }
 export function Ledger({
   base,
+  client,
   site,
   notify,
   trace,
@@ -153,7 +157,6 @@ export function Ledger({
       })
       .catch((e) => notify(e.message));
     function key(e: KeyboardEvent) {
-      if (e.key === "Escape") select(undefined);
       if (e.key === "/" && document.activeElement === document.body) {
         e.preventDefault();
         document.getElementById("search")?.focus();
@@ -165,6 +168,7 @@ export function Ledger({
       window.removeEventListener("keydown", key);
     };
   }, []);
+  const { measure, size } = useCapacity();
   if (!data) return <p>Đang tải sổ…</p>;
   const { input, report } = data.snapshot;
   const entries = new Map<string, Entry[]>();
@@ -187,6 +191,7 @@ export function Ledger({
         (!month || (r.start.slice(0, 7) <= month && r.end > month + "-01")),
     )
     .sort((a, b) => a.start.localeCompare(b.start));
+  const range = pagination(rows.length, size, page);
   return (
     <>
       <Summary data={data} />
@@ -294,7 +299,7 @@ export function Ledger({
           <button onClick={reset}>Xem toàn sổ</button>
         </div>
       )}
-      <div className="panel grid">
+      <div className="panel grid" ref={measure}>
         <table>
           <thead>
             <tr>
@@ -322,7 +327,7 @@ export function Ledger({
             </tr>
           </thead>
           <tbody>
-            {rows.slice(page * 100, page * 100 + 100).map((r) => {
+            {rows.slice(range.start, range.end).map((r) => {
               const e = (entries.get(r.id) || []).filter(
                 (x) => !line || x.line === line,
               );
@@ -330,9 +335,14 @@ export function Ledger({
                 <tr
                   key={r.id}
                   onClick={() => select(r)}
+                  aria-haspopup="dialog"
+                  title="Xem chi tiết hoạt động"
                   tabIndex={0}
                   onKeyDown={(ev) => {
-                    if (ev.key === "Enter") select(r);
+                    if (ev.key === "Enter" || ev.key === " ") {
+                      ev.preventDefault();
+                      select(r);
+                    }
                   }}
                 >
                   <td>{r.start}</td>
@@ -377,75 +387,274 @@ export function Ledger({
           <div className="empty">Chưa có hoạt động phù hợp.</div>
         )}
       </div>
-      {rows.length > 100 && (
-        <div className="bar">
-          <button disabled={!page} onClick={() => go(page - 1)}>
-            Trước
-          </button>
-          {page + 1}
-          <button
-            disabled={(page + 1) * 100 >= rows.length}
-            onClick={() => go(page + 1)}
-          >
-            Sau
-          </button>
-        </div>
-      )}
+      <Pager range={range} go={go}>
+        {(!client.business || client.role === "HSE_MANAGER") &&
+          rows.length > 0 && (
+            <PrintButton
+              build={() => ({
+                title: "Sổ phát thải",
+                company: client.name,
+                site: site.name + " · " + site.start.slice(0, 4),
+                status:
+                  (site.run ? "Đã khóa" : "Đang lập") +
+                  " · " +
+                  rows.length +
+                  " hoạt động theo bộ lọc" +
+                  (line ? " · " + line : ""),
+                head: [
+                  "Ngày · Hóa đơn",
+                  "Nguồn · Số lượng",
+                  "Phát thải (tCO₂e)",
+                ],
+                rows: rows.map((x) => [
+                  x.start + " · " + x.number,
+                  x.category + " · " + x.quantity + " " + x.unit,
+                  (line
+                    ? data.display.byLine[line]?.[x.id]
+                    : data.display.activities[x.id]) ?? "—",
+                ]),
+              })}
+            />
+          )}
+      </Pager>
       {row && (
-        <div className="shade" onClick={() => select(undefined)}>
-          <div className="drawer" onClick={(e) => e.stopPropagation()}>
-            <div className="bar">
-              <ShieldCheck size={18} />
-              <b>
-                {row.number} · v{row.revision}
-              </b>
-              <button onClick={() => select(undefined)}>
-                <X size={16} />
-              </button>
-            </div>
-            <p>
-              Gốc · {row.inputs.Quantity} {row.inputs.Unit} · {row.inputs.Start}{" "}
-              → {row.inputs.End}
-            </p>
-            <p>
-              Trong kỳ · {row.start} → {row.end} · {fmt(row.quantity)}{" "}
-              {row.unit} · {qualityNames[row.quality]}
-            </p>
-            {row.inputs.Reason && <p>Căn cứ · {row.inputs.Reason}</p>}
-            {row.decision && <p>Ý kiến duyệt · {row.decision}</p>}
-            {entries.get(row.id)?.map((e, i) => (
-              <div
-                className={line === e.line ? "calc matched" : "calc"}
-                key={i}
-              >
-                <b>
-                  {e.line} · {fmt(e.tco2e)} tCO₂e
-                </b>
-                <div>
-                  {e.start} → {e.end} · {fmt(e.quantity)} {row.unit}
-                </div>
-                <div>{e.formula}</div>
-                <div>
-                  {e.factor.edition} · {e.factor.valid_from} →{" "}
-                  {e.factor.valid_to} · ± {e.uncertainty ?? "—"}%
-                </div>
-                <small>
-                  EF {fmt(e.factor.value)} {e.factor.numerator}/
-                  {e.factor.denominator} · GWP {e.gwp} ({e.factor.gwp_version})
-                  · {e.factor.source_citation}
-                </small>
+        <LedgerDetail
+          key={row.id}
+          row={row}
+          records={entries.get(row.id) ?? []}
+          base={base}
+          traceLine={line}
+          onClose={() => select(undefined)}
+        />
+      )}
+    </>
+  );
+}
+
+function LedgerDetail({
+  row,
+  records,
+  base,
+  traceLine,
+  onClose,
+}: {
+  row: Row;
+  records: Entry[];
+  base: string;
+  traceLine: string;
+  onClose: () => void;
+}) {
+  const titleId = useId();
+  const modal = useRef<HTMLDialogElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const match = records.findIndex((entry) => entry.line === traceLine);
+  const [tab, selectTab] = useState(match >= 0 ? "calc" : "info");
+  const [offset, go] = useState(Math.max(0, match));
+  const range = pagination(records.length, 1, offset);
+  const record = records[range.start];
+  useLayoutEffect(() => {
+    const dialog = modal.current!;
+    const opener = document.activeElement;
+    dialog.showModal();
+    closeButton.current?.focus();
+    return () => {
+      if (dialog.open) dialog.close();
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+    };
+  }, []);
+
+  return (
+    <dialog
+      className="ledger-detail"
+      ref={modal}
+      aria-labelledby={titleId}
+      onClose={onClose}
+    >
+      <div className="ledger-detail-heading">
+        <ShieldCheck size={23} aria-hidden="true" />
+        <div>
+          <h2 id={titleId}>Chi tiết hoạt động · {row.number}</h2>
+          <small>
+            Phiên bản {row.revision} · {status(row, records.length > 0)}
+          </small>
+        </div>
+        <button
+          ref={closeButton}
+          type="button"
+          onClick={() => modal.current?.close()}
+        >
+          <X size={16} aria-hidden="true" /> Đóng
+        </button>
+      </div>
+      <div
+        className="ledger-detail-tabs"
+        role="group"
+        aria-label="Nội dung hoạt động"
+      >
+        {Object.entries({
+          info: "Thông tin",
+          calc: "Phép tính",
+          source: "Chứng từ gốc",
+        }).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={tab === key}
+            onClick={() => selectTab(key)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div
+        className={
+          "ledger-detail-body" + (tab === "source" ? " ledger-source" : "")
+        }
+      >
+        {tab === "info" && (
+          <>
+            <dl className="ledger-fields">
+              <div>
+                <dt>Số hóa đơn</dt>
+                <dd>{row.number}</dd>
               </div>
-            ))}
-            <p>{row.filename}</p>
+              <div>
+                <dt>Nguồn phát thải</dt>
+                <dd>{row.category}</dd>
+              </div>
+              <div>
+                <dt>Số lượng gốc</dt>
+                <dd>
+                  {row.inputs.Quantity} {row.inputs.Unit}
+                </dd>
+              </div>
+              <div>
+                <dt>Số lượng trong kỳ</dt>
+                <dd>
+                  {fmt(row.quantity)} {row.unit}
+                </dd>
+              </div>
+              <div>
+                <dt>Thời gian gốc</dt>
+                <dd>
+                  {row.inputs.Start} → {row.inputs.End}
+                </dd>
+              </div>
+              <div>
+                <dt>Thời gian trong kỳ</dt>
+                <dd>
+                  {row.start} → {row.end}
+                </dd>
+              </div>
+              <div>
+                <dt>Chất lượng</dt>
+                <dd>{qualityNames[row.quality]}</dd>
+              </div>
+              <div>
+                <dt>Sai số</dt>
+                <dd>
+                  {row.uncertainty == null
+                    ? "Chưa xác định"
+                    : fmt(row.uncertainty) + "%"}
+                </dd>
+              </div>
+            </dl>
+            {row.inputs.Reason && (
+              <p className="ledger-note">
+                <b>Căn cứ</b>
+                {row.inputs.Reason}
+              </p>
+            )}
+            {row.decision && (
+              <p className="ledger-note">
+                <b>Ý kiến duyệt</b>
+                {row.decision}
+              </p>
+            )}
+          </>
+        )}
+        {tab === "calc" &&
+          (record ? (
+            <div
+              className={traceLine === record.line ? "calc matched" : "calc"}
+            >
+              <b>
+                {record.line} · {fmt(record.tco2e)} tCO₂e
+              </b>
+              <dl className="ledger-fields">
+                <div>
+                  <dt>Hoạt động</dt>
+                  <dd>
+                    {fmt(record.quantity)} {row.unit}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Giai đoạn</dt>
+                  <dd>
+                    {record.start} → {record.end}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Hệ số</dt>
+                  <dd>
+                    {fmt(record.factor.value)} {record.factor.numerator}/
+                    {record.factor.denominator}
+                  </dd>
+                </div>
+                <div>
+                  <dt>GWP</dt>
+                  <dd>
+                    {record.gwp} ({record.factor.gwp_version})
+                  </dd>
+                </div>
+                <div>
+                  <dt>Bộ hệ số</dt>
+                  <dd>{record.factor.edition}</dd>
+                </div>
+                <div>
+                  <dt>Hiệu lực hệ số</dt>
+                  <dd>
+                    {record.factor.valid_from} → {record.factor.valid_to}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Sai số</dt>
+                  <dd>
+                    {record.uncertainty == null
+                      ? "Chưa xác định"
+                      : fmt(record.uncertainty) + "%"}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Nguồn hệ số</dt>
+                  <dd>{record.factor.source_citation}</dd>
+                </div>
+              </dl>
+              <p className="ledger-note">
+                <b>Công thức</b>
+                {record.formula}
+              </p>
+            </div>
+          ) : (
+            <p>Hoạt động này chưa có kết quả tính.</p>
+          ))}
+        {tab === "source" && (
+          <>
+            <b className="ledger-filename">{row.filename}</b>
             <Viewer
-              key={row.id}
               url={base + "/documents/" + row.document_id}
               locator={row.locator}
             />
             <code>SHA-256 · {row.hash}</code>
-          </div>
+          </>
+        )}
+      </div>
+      {tab === "calc" && records.length > 1 && (
+        <div className="ledger-detail-footer">
+          <span>{records.length} phép tính</span>
+          <Pager compact range={range} go={go} />
         </div>
       )}
-    </>
+    </dialog>
   );
 }

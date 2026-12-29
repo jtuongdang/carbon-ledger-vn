@@ -30,6 +30,7 @@ for (const script of [
   "esg-console/first-use.mjs",
   "tests/vault.cjs",
   "tests/keys.cjs",
+  "tests/emergency.cjs",
   "tests/migrate.cjs",
   "tests/failure.cjs",
   "tests/recovery.cjs",

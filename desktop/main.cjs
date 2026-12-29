@@ -73,16 +73,21 @@ async function connect() {
     if (!win || win.isDestroyed() || quitting || busy) return;
     await shutdown();
     const newer = error.code === "NEWER_LEDGER";
+    const locked = error.code === "KEYS_LOCKED";
     const { response } = await dialog.showMessageBox(win, {
       type: "warning",
       title: name,
       message: newer
         ? "Sổ này được tạo bởi bản CarbonLedger VN mới hơn."
-        : "Không thể mở sổ kiểm kê trên máy này.",
+        : locked
+          ? "Không mở được khóa của sổ trong kho khóa hệ điều hành."
+          : "Không thể mở sổ kiểm kê trên máy này.",
       detail: newer
         ? "Cài lại bản mới nhất để mở sổ. Không xóa thư mục dữ liệu."
-        : "Kiểm tra dung lượng đĩa và quyền ghi. Không xóa thư mục dữ liệu. Nhật ký nằm tại " +
-          join(home, "desktop.log"),
+        : locked
+          ? "Mở khóa máy, chọn Cho phép khi hệ điều hành hỏi quyền truy cập khóa của CarbonLedger VN, rồi chọn Thử lại. Nếu sổ được chép từ máy hoặc tài khoản khác, hãy phục hồi từ bản sao .clbackup. Không xóa thư mục dữ liệu."
+          : "Kiểm tra dung lượng đĩa và quyền ghi. Không xóa thư mục dữ liệu. Nhật ký nằm tại " +
+            join(home, "desktop.log"),
       buttons: newer
         ? ["Thử lại", "Thoát"]
         : ["Thử lại", "Thoát", "Phục hồi từ bản sao…"],
@@ -103,18 +108,7 @@ async function manageData(recover, emergency = false) {
     if (emergency) {
       if (service || recover !== true)
         throw Error("Không thể phục hồi khi sổ đang mở.");
-      const pidFile = join(home, "db/postmaster.pid");
-      if (fs.existsSync(pidFile)) {
-        const pid = Number(fs.readFileSync(pidFile, "utf8").split("\n")[0]);
-        if (Number.isSafeInteger(pid) && pid > 0) {
-          try {
-            process.kill(pid, 0);
-            throw Error("Sổ vẫn đang được sử dụng.");
-          } catch (e) {
-            if (e.code !== "ESRCH") throw e;
-          }
-        }
-      }
+      if (await vault.inUse(home)) throw Error("Sổ vẫn đang được sử dụng.");
     } else {
       const headers = { "X-Desktop": service.token };
       const setup = await (
@@ -217,8 +211,25 @@ async function manageData(recover, emergency = false) {
         choice.filePaths[0],
         password,
         root,
+        async () => {
+          const { response } = await dialog.showMessageBox(win, {
+            type: "warning",
+            message: "Kho khóa hệ điều hành chưa sẵn sàng.",
+            detail:
+              "Bản sao đã được kiểm tra. Nếu tiếp tục, khóa của sổ phục hồi nằm trong tệp chỉ tài khoản máy này đọc được, cho đến lần sao lưu thành công kế tiếp. Chọn Hủy để giữ nguyên sổ hiện tại.",
+            buttons: ["Hủy", "Phục hồi"],
+            cancelId: 0,
+            defaultId: 0,
+          });
+          return response === 1;
+        },
       );
-      detail = "Sổ trước khi phục hồi nằm tại " + old;
+      detail = old
+        ? "Sổ trước khi phục hồi nằm tại " + old
+        : "Máy này chưa có sổ trước đó.";
+      if (!keys.protectedFile(join(home, "keys.json")))
+        detail +=
+          "\nKhóa của sổ chưa được bảo vệ bằng kho khóa hệ điều hành. Hãy mở kho khóa rồi sao lưu lại.";
     } else {
       await vault.backup(home, choice.filePath, password, root);
       detail = choice.filePath;
@@ -386,6 +397,69 @@ function installMenu() {
   if (process.platform === "darwin") groups.unshift({ role: "appMenu" });
   Menu.setApplicationMenu(Menu.buildFromTemplate(groups));
 }
+// Only a trusted main window may ask the user to save a report.
+// The renderer cannot supply a destination on the user's filesystem.
+let exporting = false;
+require("electron").ipcMain.handle(
+  "carbon-save-report",
+  async (event, kind, bytes) => {
+    if (
+      !win ||
+      !service ||
+      exporting ||
+      event.sender !== win.webContents ||
+      event.senderFrame !== win.webContents.mainFrame ||
+      new URL(event.senderFrame.url).origin !== origin ||
+      !["pdf", "docx", "xlsx"].includes(kind)
+    )
+      throw Error("Invalid export");
+    if (
+      kind !== "pdf" &&
+      (!(bytes instanceof Uint8Array) ||
+        bytes.length > 64000000 ||
+        bytes[0] !== 80 ||
+        bytes[1] !== 75 ||
+        bytes[2] !== 3 ||
+        bytes[3] !== 4)
+    )
+      throw Error("Invalid Office document");
+    exporting = true;
+    try {
+      const content =
+        kind === "pdf"
+          ? await win.webContents.printToPDF({
+              printBackground: true,
+              preferCSSPageSize: true,
+              pageSize: "A4",
+              margins: { top: 0, bottom: 0, left: 0, right: 0 },
+            })
+          : bytes;
+      const choice = await dialog.showSaveDialog(win, {
+        title: "Lưu bản in · CarbonLedger VN",
+        defaultPath: join(
+          app.getPath("documents"),
+          "CarbonLedger-" + new Date().toISOString().slice(0, 10) + "." + kind,
+        ),
+        filters: [{ name: kind.toUpperCase(), extensions: [kind] }],
+        properties: ["createDirectory", "showOverwriteConfirmation"],
+      });
+      if (choice.canceled || !choice.filePath) return false;
+      if (!choice.filePath.toLowerCase().endsWith("." + kind))
+        throw Error("Invalid extension");
+      const tmp =
+        choice.filePath + "." + require("node:crypto").randomUUID() + ".tmp";
+      try {
+        await fs.promises.writeFile(tmp, content, { flag: "wx", mode: 0o600 });
+        await fs.promises.rename(tmp, choice.filePath);
+      } finally {
+        await fs.promises.unlink(tmp).catch(() => {});
+      }
+      return true;
+    } finally {
+      exporting = false;
+    }
+  },
+);
 function create() {
   win = new BrowserWindow({
     width: 1440,

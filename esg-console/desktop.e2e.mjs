@@ -98,6 +98,7 @@ try {
   );
   await menu("Xác minh chứng từ");
   await page.locator(".queue").waitFor();
+  await page.getByLabel("Tìm chứng từ").fill(".xlsx");
   await page.locator(".item").filter({ hasText: ".xlsx" }).first().click();
   const amount = page.locator(".source-cell");
   await amount.click();
@@ -161,6 +162,7 @@ try {
   await page.locator(".trace").waitFor();
   await page.locator(".grid tbody tr").first().press("Enter");
   await page
+    .getByRole("dialog", { name: /Chi tiết hoạt động/ })
     .locator(".calc.matched")
     .getByText(/S1.DO.CH4/)
     .waitFor();
@@ -169,9 +171,12 @@ try {
   await menu("Kiểm kê mở rộng");
   const ext = page.locator(".supplement");
   await ext.getByRole("button", { name: "Kết nối", exact: true }).click();
+  await ext.getByRole("button", { name: "Cấu hình và hệ số" }).click();
   await ext.getByText("Chỉ dùng trên máy").waitFor();
   await ext.getByRole("link", { name: "Tải mẫu cấu hình" }).waitFor();
-  console.log("PASS packaged supplement offline with optional local connectors");
+  console.log(
+    "PASS packaged supplement offline with optional local connectors",
+  );
   await page.getByRole("button", { name: "Đăng xuất" }).click();
   await page.locator(".login").waitFor();
   console.log(

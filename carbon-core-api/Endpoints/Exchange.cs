@@ -49,8 +49,15 @@ public static class Exchange
             return await response.Content.ReadAsByteArrayAsync();
         } catch(Exception e) when(e is HttpRequestException or TaskCanceledException){throw new Failure(502,"PROVIDER_ERROR");}
     }
+    // GetPDF returns a complex type. Its BillingDocumentBinary property holds the file in base64.
     public static byte[] SapPdf(byte[] content){
-        var pdf=Convert.FromBase64String(JsonNode.Parse(content)!["d"]?.Str("GetPDF")??"");
+        byte[] pdf;
+        try{
+            var result=JsonNode.Parse(content)?["d"]?["GetPDF"]?["BillingDocumentBinary"]?.GetValue<string>();
+            pdf=Convert.FromBase64String(result??"");
+        }catch(Exception e) when(e is JsonException or FormatException or InvalidOperationException){
+            throw new Failure(422,"INVALID_PDF");
+        }
         Require(pdf.AsSpan().StartsWith("%PDF-"u8),"INVALID_PDF");
         return pdf;
     }
@@ -135,11 +142,13 @@ public static class Exchange
             Require(sap || endpoint.format is null or "pdf" or "xml","BAD_CONNECTION");
             Require(!sap || !endpoint.url.Contains("{number}"),"BAD_CONNECTION");
             var suffix=sap?"/GetPDF?BillingDocument='"+body.number+"'&$format=json":"/"+body.number;
+            // The provider may take up to 25 seconds. Other work in this company goes on meanwhile.
             var bytes=await Read(endpoint,suffix);
+            await db.Lock();
             if(sap) bytes=SapPdf(bytes);
             var extension=sap||endpoint.format=="pdf"?".pdf":".xml";
             return await Evidence.Ingest(core.Id("facility_id"),body.source+"-"+body.number+extension,bytes,db,store);
-        });
+        }).WithMetadata(new LateLock());
         group.MapGet("/factors",async(Guid period,LedgerDb db)=>{
             db.Allow("HSE_MANAGER","EDITOR");
             await ExtensionsApi.Core(db,period);

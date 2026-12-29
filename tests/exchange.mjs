@@ -2,6 +2,10 @@ import { randomUUID, randomBytes } from "node:crypto";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { join, basename } from "node:path";
+import { createServer } from "node:net";
+import { once } from "node:events";
+import { setTimeout as wait } from "node:timers/promises";
+import { file, invoice } from "./client.mjs";
 import { enroll, env } from "./mfa.mjs";
 const profile = process.env.QA_PRIVATE_ROOT;
 assert(profile && basename(profile).startsWith("test-profile-"));
@@ -66,6 +70,47 @@ assert.deepEqual(await e.call(url + "/connections"), {
 });
 console.log(
   "PASS local-only defaults, template isolation, selective opt-in without restart",
+);
+// A provider that accepts the connection and then stays silent.
+const waiting = [];
+const silent = createServer((socket) => {
+  socket.on("error", () => {});
+  waiting.push(socket);
+});
+silent.listen(0, "127.0.0.1");
+await once(silent, "listening");
+fs.writeFileSync(
+  join(folder, org + ".json"),
+  JSON.stringify({
+    ...settings,
+    invoices: {
+      url: "https://127.0.0.1:" + silent.address().port + "/{number}",
+      format: "xml",
+      enabled: true,
+    },
+  }),
+);
+let answered = false;
+const pending = h
+  .call(url + "/invoice", { source: "INVOICE", number: "HD-1" }, 502)
+  .finally(() => (answered = true));
+while (!waiting.length) await wait(50);
+const began = Date.now();
+await e.call(url, { action: "PREVIEW", revision: 0, items: [], reason: "QA" });
+const facility = (await e.call("/v1/orgs/" + org + "/facilities"))[0].id;
+await e.call(
+  "/v1/orgs/" + org + "/documents?facility=" + facility,
+  file("QA.xml", invoice(130, "QA-LOCK")),
+  202,
+);
+const elapsed = Date.now() - began;
+assert(!answered && elapsed < 5000, "writes waited " + elapsed + " ms");
+for (const socket of waiting) socket.destroy();
+silent.close();
+assert.equal((await pending).code, "PROVIDER_ERROR");
+fs.writeFileSync(join(folder, org + ".json"), JSON.stringify(settings));
+console.log(
+  "PASS other writes finish while an invoice provider does not answer",
 );
 await e.call(url + "/factors", undefined, 422);
 assert.equal((await h.call(url + "/sync")).packet, null);

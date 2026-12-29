@@ -33,6 +33,7 @@ import "@fontsource-variable/inter";
 import "./style.css";
 import "./desktop.css";
 import { Supplement } from "./Supplement";
+import { discardSupplement } from "./pending";
 
 type User = { strong: boolean; name: string; user: string; clients: Client[] };
 const modules = [
@@ -425,12 +426,6 @@ function App() {
   const help = useRef<HTMLDialogElement>(null),
     year = useRef<HTMLDialogElement>(null);
   const refresh = () => update((x) => x + 1);
-  function discardSupplement() {
-    return (
-      !document.querySelector('.supplement[data-pending="yes"]') ||
-      window.confirm("Kiểm kê mở rộng có dữ liệu chưa lưu. Bỏ thay đổi?")
-    );
-  }
   function reloadPage() {
     if (page === 4 && !discardSupplement()) return;
     refresh();
@@ -511,7 +506,7 @@ function App() {
   useEffect(() => {
     if (!me) return;
     function key(e: KeyboardEvent) {
-      if (document.querySelector("dialog[open]")) return;
+      if (document.querySelector("dialog[open],.print-modal")) return;
       if (e.altKey && /^Digit[1-5]$/.test(e.code))
         open(Number(e.code.slice(-1)) - 1);
       else if (e.ctrlKey && e.key === "F4") close(page);
@@ -522,7 +517,7 @@ function App() {
       e.preventDefault();
     }
     function nativeCommand(event: Event) {
-      if (document.querySelector("dialog[open]")) return;
+      if (document.querySelector("dialog[open],.print-modal")) return;
       const action = (event as CustomEvent).detail;
       if (typeof action === "number" && modules[action]) open(action);
       else if (action === "close") close(page);
@@ -847,7 +842,7 @@ function App() {
         <form
           onSubmit={async (e) => {
             e.preventDefault();
-            if (!site) return;
+            if (!site || !discardSupplement()) return;
             try {
               const value = Number(new FormData(e.currentTarget).get("year"));
               const p = await request(

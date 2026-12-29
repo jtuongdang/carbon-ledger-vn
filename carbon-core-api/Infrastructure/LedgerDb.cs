@@ -25,6 +25,9 @@ public static class Helpers
     }
 }
 
+// The handler waits for another system first, then calls LedgerDb.Lock() before it writes.
+public sealed class LateLock { }
+
 public class LedgerDb(DbContextOptions<LedgerDb> options) : DbContext(options)
 {
     public Guid Org, User;
@@ -45,8 +48,10 @@ public class LedgerDb(DbContextOptions<LedgerDb> options) : DbContext(options)
     {
         Org = org;
         await Exec($"SELECT set_config('app.org_id',{org.ToString()},true)");
-        if (write) await Exec($"SELECT pg_advisory_xact_lock(hashtextextended({org.ToString()},0))");
+        if (write) await Lock();
     }
+    // One writer per organization, held until the transaction ends.
+    public Task Lock() => Exec($"SELECT pg_advisory_xact_lock(hashtextextended({Org.ToString()},0))");
     public async Task Audit(string action, Guid target, string reason, object detail)
     {
         var last = (await Rows($"select seq,encode(event_hash,'hex') hash from audit_logs order by seq desc limit 1")).FirstOrDefault();

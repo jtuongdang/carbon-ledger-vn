@@ -1,10 +1,11 @@
+import { PrintButton } from "./PrintPreview";
+import { Pager, pagination, useCapacity } from "./Paging";
 import { useEffect, useState } from "react";
 import {
   Building2,
   ClipboardCheck,
   Files,
   FolderOpen,
-  Printer,
   Table2,
   FileCheck2,
 } from "lucide-react";
@@ -77,6 +78,16 @@ export function Overview({
   const totals = Object.entries(data?.info.totals || {}).filter(([k]) =>
     /^S[123]\./.test(k),
   );
+  const [pos, move] = useState(0);
+  const [monthPos, moveMonth] = useState(0);
+  const { measure, size } = useCapacity(29, 0);
+  const { measure: measureMonths, size: monthRows } = useCapacity(32, 32);
+  const r = pagination(totals.length, size, pos);
+  const months = pagination(sources.length, monthRows, monthPos);
+  useEffect(() => {
+    move(0);
+    moveMonth(0);
+  }, [site.period]);
   const metrics = [
     { icon: Files, name: "Chứng từ toàn cơ sở", n: data?.info.documents, i: 1 },
     { icon: Table2, name: "Hoạt động trong kỳ", n: sum("records"), i: 2 },
@@ -96,10 +107,46 @@ export function Overview({
           {site.run ? "Đã khóa" : "Đang lập"}
         </span>
         <Trends base={base} site={site} client={client} />
-        <button onClick={() => window.print()}>
-          <Printer size={15} />
-          In tổng quan
-        </button>
+        {data && (
+          <PrintButton
+            label="In tổng quan"
+            build={() => ({
+              title: "Tổng quan kiểm kê",
+              company: client.name,
+              site: site.name + " · " + year,
+              status: site.run
+                ? "Đã khóa · Tổng " + (data.info.total ?? "—") + " tCO₂e"
+                : "Đang lập · Dữ liệu tạm tính",
+              head: ["Nhóm", "Chỉ tiêu", "Giá trị"],
+              rows: [
+                ...metrics.map(
+                  (m) =>
+                    ["Tổng quan", m.name, String(m.n ?? 0)] as [
+                      string,
+                      string,
+                      string,
+                    ],
+                ),
+                ...totals.map(
+                  ([k, v]) =>
+                    ["Phát thải", lineLabel(k), v + " tCO₂e"] as [
+                      string,
+                      string,
+                      string,
+                    ],
+                ),
+                ...data.rows.map(
+                  (row) =>
+                    [
+                      sourceName[row.category] || row.category,
+                      "Dòng chờ duyệt / trả lại",
+                      row.waiting + " / " + row.rejected,
+                    ] as [string, string, string],
+                ),
+              ],
+            })}
+          />
+        )}
         <button className="primary" onClick={() => open(site.run ? 3 : 1)}>
           {site.run ? "Xem báo cáo đã khóa" : "Mở hàng chờ xác minh"}
         </button>
@@ -120,59 +167,73 @@ export function Overview({
             ))}
           </section>
           <section className="ov-body">
-            <article>
-              <div className="ov-title">Theo dõi dữ liệu theo tháng</div>
-              <table>
-                <thead>
-                  <tr>
-                    <th>Nguồn phát thải</th>
-                    {Array.from({ length: 12 }, (_, i) => (
-                      <th key={i}>{i + 1}</th>
-                    ))}
-                    <th>Đã nhập</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {sources.map((code) => {
-                    const item = data.rows.find((r) => r.category === code);
-                    let hits = 0;
-                    return (
-                      <tr key={code}>
-                        <td>{sourceName[code] || code}</td>
-                        {Array.from({ length: 12 }, (_, i) => {
-                          const a =
-                              year +
-                              "-" +
-                              String(i + 1).padStart(2, "0") +
-                              "-01",
-                            b =
-                              i === 11
-                                ? year + 1 + "-01-01"
-                                : year +
-                                  "-" +
-                                  String(i + 2).padStart(2, "0") +
-                                  "-01";
-                          const hit = item?.spans.some(
-                            (r) => r.slice(1, 11) < b && r.slice(12, 22) > a,
-                          );
-                          if (hit) hits++;
-                          return (
-                            <td key={i}>
-                              <span
-                                title={"Tháng " + (i + 1)}
-                                className={hit ? "done" : "miss"}
-                              >
-                                {hit ? "✓" : "–"}
-                              </span>
-                            </td>
-                          );
-                        })}
-                        <td>{hits}/12</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+            <article className="ov-months">
+              <div className="ov-title">
+                Theo dõi dữ liệu theo tháng
+                {months.pages > 1 && (
+                  <Pager compact range={months} go={moveMonth} />
+                )}
+              </div>
+              <div ref={measureMonths} className="ov-month-body">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Nguồn phát thải</th>
+                      {Array.from({ length: 12 }, (_, i) => (
+                        <th key={i}>{i + 1}</th>
+                      ))}
+                      <th>Đã nhập</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sources.map((code, n) => {
+                      const item = data.rows.find((r) => r.category === code);
+                      let hits = 0;
+                      return (
+                        <tr
+                          key={code}
+                          className={
+                            n < months.start || n >= months.end
+                              ? "ov-other"
+                              : ""
+                          }
+                        >
+                          <td>{sourceName[code] || code}</td>
+                          {Array.from({ length: 12 }, (_, i) => {
+                            const a =
+                                year +
+                                "-" +
+                                String(i + 1).padStart(2, "0") +
+                                "-01",
+                              b =
+                                i === 11
+                                  ? year + 1 + "-01-01"
+                                  : year +
+                                    "-" +
+                                    String(i + 2).padStart(2, "0") +
+                                    "-01";
+                            const hit = item?.spans.some(
+                              (r) => r.slice(1, 11) < b && r.slice(12, 22) > a,
+                            );
+                            if (hit) hits++;
+                            return (
+                              <td key={i}>
+                                <span
+                                  title={"Tháng " + (i + 1)}
+                                  className={hit ? "done" : "miss"}
+                                >
+                                  {hit ? "✓" : "–"}
+                                </span>
+                              </td>
+                            );
+                          })}
+                          <td>{hits}/12</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
               <small>
                 ✓ Có hoạt động trong tháng, kể cả dòng chưa duyệt. Dấu – cho
                 biết chưa có dữ liệu.
@@ -197,9 +258,10 @@ export function Overview({
               )}
             </article>
           </section>
-          <article>
+          <article className="ov-results">
             <div className="ov-title sum-title">
               <span>Phát thải đã khóa · tCO₂e</span>
+              {r.pages > 1 && <Pager compact range={r} go={move} />}
               {data.info.total !== null && (
                 <strong>
                   <span>Tổng cộng</span>
@@ -207,26 +269,37 @@ export function Overview({
                 </strong>
               )}
             </div>
-            {totals.length ? (
-              totals.map(([key, v]) => (
-                <div className="ov-chart" key={key}>
-                  <span title={key}>{lineLabel(key)}</span>
-                  <meter
-                    aria-label={lineLabel(key)}
-                    data-scope={key.slice(0, 2)}
-                    min={0}
-                    max={Math.max(...totals.map((x) => Number(x[1])), 0.000001)}
-                    value={Number(v)}
-                  />
-                  <b>{amount(v)}</b>
-                </div>
-              ))
-            ) : (
-              <small>
-                Kết quả chính thức của kỳ xuất hiện sau khi khóa. Xem số tạm
-                tính trong phân hệ báo cáo.
-              </small>
-            )}
+            <div className="ov-chart-body" ref={measure}>
+              {totals.length ? (
+                totals.map(([key, v], n) => (
+                  <div
+                    className={
+                      "ov-chart" +
+                      (n < r.start || n >= r.end ? " ov-other" : "")
+                    }
+                    key={key}
+                  >
+                    <span title={key}>{lineLabel(key)}</span>
+                    <meter
+                      aria-label={lineLabel(key)}
+                      data-scope={key.slice(0, 2)}
+                      min={0}
+                      max={Math.max(
+                        ...totals.map((x) => Number(x[1])),
+                        0.000001,
+                      )}
+                      value={Number(v)}
+                    />
+                    <b>{amount(v)}</b>
+                  </div>
+                ))
+              ) : (
+                <small>
+                  Kết quả chính thức của kỳ xuất hiện sau khi khóa. Xem số tạm
+                  tính trong phân hệ báo cáo.
+                </small>
+              )}
+            </div>
           </article>
           <small>
             {client.workspace} · {site.profile.edition} ·{" "}

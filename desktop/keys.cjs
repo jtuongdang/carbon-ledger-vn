@@ -12,11 +12,21 @@ function available() {
 function read(file) {
   const data = JSON.parse(fs.readFileSync(file, "utf8"));
   if (!data.sealed) return data;
-  if (!available())
-    throw Error(
-      "Kho khóa hệ điều hành chưa mở. Hãy mở khóa hoặc phục hồi bản sao.",
+  try {
+    if (!available()) throw Error("Key store is unavailable");
+    return JSON.parse(
+      storage.decryptString(Buffer.from(data.sealed, "base64")),
     );
-  return JSON.parse(storage.decryptString(Buffer.from(data.sealed, "base64")));
+  } catch (cause) {
+    // The app may have been re-signed, moved to another account, or refused access.
+    throw Object.assign(
+      Error(
+        "Không mở được khóa của sổ trong kho khóa hệ điều hành. Hãy mở khóa, cho phép CarbonLedger VN truy cập, hoặc phục hồi bản sao.",
+        { cause },
+      ),
+      { code: "KEYS_LOCKED" },
+    );
+  }
 }
 function protectedFile(file) {
   return Boolean(JSON.parse(fs.readFileSync(file, "utf8")).sealed);

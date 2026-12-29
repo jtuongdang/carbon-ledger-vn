@@ -185,3 +185,298 @@
 .ext-report p {
   overflow-wrap: anywhere;
 }
+
+/* Bảng co theo khoảng trống giữa thanh công cụ và hàng nút. */
+.supplement .ext-header,
+.supplement .ext-bottom {
+  flex: none;
+  padding: 6px 10px;
+}
+.supplement .ext-header > div:first-child {
+  min-width: 0;
+  flex: 1;
+}
+.ext-header small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ext-body {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px 10px;
+  overflow: auto;
+}
+.ext-body:not(.ext-editing) > .ext-actions {
+  flex: none;
+}
+.supplement .ext-actions {
+  gap: 6px;
+}
+.supplement .ext-actions button,
+.supplement .ext-actions input:not([type]),
+.supplement .ext-actions select,
+.supplement .ext-actions a {
+  min-height: 30px;
+  font-size: 13px;
+  padding: 4px 10px;
+}
+.supplement .ext-actions button,
+.supplement .ext-actions a {
+  white-space: nowrap;
+}
+.ext-filters input,
+.ext-report-tools input {
+  width: 235px;
+}
+.ext-filters > button:last-child:not(.primary) {
+  margin-left: auto;
+}
+.supplement .ext-metrics {
+  flex: none;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.ext-metrics > div {
+  padding: 5px 10px;
+  line-height: 1.4;
+  background: #f5f9fe;
+  color: #375879;
+  border-radius: 4px;
+}
+.ext-metrics > div:last-child {
+  background: #e8f7f2;
+  border-color: #9bcec2;
+  color: #135549;
+}
+.ext-metrics small {
+  display: inline;
+  font-size: 11px;
+  margin-left: 3px;
+}
+.ext-metrics strong {
+  font-size: 17px;
+  line-height: 1.45;
+  margin: 1px 0 0;
+  color: #184970;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.ext-metrics > div:last-child strong {
+  color: #00604f;
+}
+.supplement .ext-groups {
+  gap: 4px;
+}
+.supplement .ext-groups button {
+  border: 1px solid #c9d6e4;
+  border-radius: 4px;
+  background: #f4f8fc;
+  color: #324f69;
+  font-weight: 550;
+  gap: 6px;
+}
+.supplement .ext-groups button[aria-pressed="true"] {
+  color: white;
+  background: #185d99;
+  border-color: #15558e;
+}
+.ext-groups span {
+  opacity: 0.88;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.supplement .ext-groups .ext-caution {
+  margin-left: auto;
+  color: #84420b;
+  background: #fff3d9;
+  border-color: #dfbc72;
+}
+.ext-report-tools small {
+  flex: 1;
+  min-width: 120px;
+}
+.supplement .ext-report-tools a {
+  padding-inline: 7px;
+}
+.supplement .ext-table {
+  margin: 0;
+  flex: 1;
+  min-height: 66px;
+  border-radius: 4px;
+  overflow: auto;
+}
+.supplement .ext-table table {
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+}
+.supplement .ext-table :is(th, td) {
+  height: 32px;
+  padding: 0 9px;
+  vertical-align: middle;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: none;
+}
+.supplement .ext-table tr:hover td {
+  background: #e6f2fd;
+}
+.supplement .ext-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 550;
+}
+.ext-table .ext-detail {
+  min-height: 24px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+  color: #135fa3;
+  background: none;
+  box-shadow: none;
+  padding: 0 2px;
+  border: none;
+}
+.ext-table .ext-detail:hover {
+  text-decoration: underline;
+}
+.ext-tool {
+  display: flex;
+  gap: 4px;
+}
+.ext-tool button {
+  min-height: 25px;
+  padding: 1px 6px;
+  min-width: 0;
+  font-size: 13px;
+}
+.ext-empty {
+  margin: 12px;
+  color: #536e87;
+}
+.ext-info {
+  width: min(640px, 90vw);
+  padding: 16px 20px;
+  border: 1px solid #96b1c9;
+  border-radius: 8px;
+}
+.ext-info .ext-actions {
+  justify-content: space-between;
+}
+.ext-info dl {
+  margin: 10px 0 0;
+  font-size: 14px;
+}
+.ext-info dl div {
+  display: grid;
+  grid-template-columns: 155px minmax(0, 1fr);
+  padding: 7px 5px;
+  border-top: 1px solid #d8e3ef;
+}
+.ext-info dt {
+  font-weight: 600;
+  color: #405d77;
+}
+.ext-info dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.supplement .ext-editing .ext-actions h3 {
+  margin: 0 auto 0 0;
+  overflow-wrap: anywhere;
+}
+.supplement .ext-entry {
+  padding: 14px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.ext-entry > .ext-actions {
+  grid-column: 1/-1;
+}
+.supplement .ext-exchange {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-height: 0;
+  margin: 0;
+}
+.ext-exchange article {
+  display: none;
+  margin: 0;
+}
+.ext-exchange[data-view="files"] [data-card="files"],
+.ext-exchange[data-view="config"] [data-card="config"],
+.ext-exchange[data-view="invoice"] [data-card="invoice"],
+.ext-exchange[data-view="lan"] [data-card="lan"] {
+  display: block;
+  overflow: auto;
+}
+.ext-exchange article h3:first-child {
+  margin-top: 0;
+}
+.ext-exchange article p {
+  margin: 7px 0;
+}
+.ext-exchange code {
+  font-size: 13px;
+}
+.ext-alert {
+  padding: 5px 12px;
+  max-height: 60px;
+  overflow: auto;
+}
+@media (max-width: 1150px) {
+  .supplement .ext-groups button {
+    padding-inline: 7px;
+    gap: 4px;
+  }
+  .supplement .ext-table :is(th, td) {
+    padding-inline: 6px;
+  }
+  .ext-metrics small {
+    font-size: 10px;
+  }
+  .ext-metrics strong {
+    font-size: 16px;
+  }
+}
+@media (max-height: 760px) {
+  .supplement .ext-header,
+  .supplement .ext-bottom {
+    padding-block: 4px;
+  }
+  .ext-body {
+    padding: 5px 7px;
+    gap: 5px;
+  }
+  .ext-metrics > div {
+    padding-block: 3px;
+  }
+  .supplement .ext-entry {
+    padding: 9px;
+    gap: 7px 11px;
+  }
+  .supplement .ext-entry label {
+    gap: 2px;
+  }
+  .supplement .ext-entry label :is(input, select) {
+    min-height: 30px;
+    padding-block: 3px;
+  }
+  .ext-exchange article p {
+    margin: 4px 0;
+  }
+}

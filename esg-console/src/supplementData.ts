@@ -237,6 +237,7 @@ export const errors: Record<string, string> = {
   MISSING_ROWS: "Chưa có dữ liệu.",
   REASON_REQUIRED: "Ghi lý do ít nhất 3 ký tự.",
   DUPLICATE_FILE: "Chứng từ đã có trong kho.",
+  INVALID_PDF: "Nhà cung cấp không trả về tệp PDF hợp lệ.",
   PROVIDER_ERROR: "Không lấy được dữ liệu nhà cung cấp.",
   RATE_OVERLAP: "Khoảng hiệu lực hệ số chồng lấn.",
   SHARE_UNAVAILABLE: "Kiểm tra thư mục chia sẻ, mã số thuế và khóa LAN.",
@@ -260,7 +261,91 @@ const maps: Record<string, string[]> = {
   quantity: ["Số lượng", "Quantity", "MENGE"],
   unit: ["Đơn vị tính", "ĐVT", "MaterialBaseUnit", "MEINS"],
 };
-export async function importRows(file: File, defaults: Line) {
+export function emits(kind: string) {
+  return ["S3", "DIRECT", "LCA"].includes(kind);
+}
+export function rateBasis(rate: Rate, feed: Feed) {
+  return rate.source + " · v" + feed.revision + " · " + feed.hash;
+}
+export function citesRate(basis: string) {
+  return / · v\d+ · [0-9a-f]{64}$/.test(basis);
+}
+// Rates seen in this session, by the basis text written on a row.
+export type Known = Map<string, Rate[]>;
+export function remember(known: Known, feed: Feed) {
+  const seen: Known = new Map();
+  for (const rate of feed.rates) {
+    const basis = rateBasis(rate, feed);
+    seen.set(basis, [...(seen.get(basis) || []), rate]);
+  }
+  seen.forEach((rates, basis) => known.set(basis, rates));
+}
+// A row may cite a published rate only while it still is that rate.
+export function rateApplies(line: Line, known: Known) {
+  return (known.get(line.basis) || []).some(
+    (r) =>
+      r.kind === line.kind &&
+      r.code === line.code &&
+      r.unit === line.unit &&
+      r.gas === line.gas &&
+      r.factor === line.factor &&
+      r.gwp === line.gwp &&
+      r.from <= line.date &&
+      r.until >= line.date,
+  );
+}
+// A row that is saved unchanged may cite a feed this session has not seen.
+export function staleRate(
+  line: Line,
+  original: Line | undefined,
+  known: Known,
+) {
+  const touched = (
+    ["date", "kind", "code", "unit", "gas", "factor", "gwp", "basis"] as const
+  ).some((k) => line[k] !== original?.[k]);
+  return (
+    touched &&
+    emits(line.kind) &&
+    citesRate(line.basis) &&
+    !rateApplies(line, known)
+  );
+}
+export type NumberStyle = "auto" | "dot" | "comma";
+const numeric = ["quantity", "factor", "gwp", "captured"];
+// "dot" is 1,234.5 and "comma" is 1.234,5. "ask" can be read both ways.
+function numberStyle(text: string) {
+  if (/^[1-9]\d{0,2}[.,]\d{3}$/.test(text)) return "ask";
+  if (/^\d{1,3}(\.\d{3})+,\d+$|^\d+,\d+$|^\d{1,3}(\.\d{3}){2,}$/.test(text))
+    return "comma";
+  if (/^\d{1,3}(,\d{3})+\.\d+$|^\d+\.\d+$|^\d{1,3}(,\d{3}){2,}$/.test(text))
+    return "dot";
+  return "";
+}
+function plainNumber(text: string, style: NumberStyle) {
+  if (style === "comma" && /^(\d{1,3}(\.\d{3})+|\d+)(,\d+)?$/.test(text))
+    return text.replaceAll(".", "").replace(",", ".");
+  if (style !== "comma" && /^(\d{1,3}(,\d{3})+|\d+)(\.\d+)?$/.test(text))
+    return text.replaceAll(",", "");
+  return undefined;
+}
+// Excel stores binary numbers. Fifteen significant digits is what it shows and keeps,
+// and the ledger accepts twelve decimals.
+export function cellNumber(value: number) {
+  const exact = Number(value.toPrecision(15));
+  if (!(exact >= 0 && exact < 1e15)) return undefined;
+  const magnitude = exact ? Math.floor(Math.log10(exact)) : 0;
+  const decimals = Math.min(12, Math.max(0, 14 - magnitude));
+  const text = decimals
+    ? exact.toFixed(decimals).replace(/\.?0+$/, "")
+    : exact.toFixed(0);
+  return exact > 0 && text === "0" ? undefined : text;
+}
+export async function importRows(
+  file: File,
+  defaults: Line,
+  style: NumberStyle = "auto",
+  known: Known = new Map(),
+) {
   if (file.size > 4_000_000) throw Error("Tệp vượt 4 MB.");
   let table: unknown[][];
   if (file.name.toLowerCase().endsWith(".xlsx")) {
@@ -315,6 +400,24 @@ export async function importRows(file: File, defaults: Line) {
     )
   )
     throw Error("Thiếu cột ngày, chứng từ, diễn giải, số lượng hoặc đơn vị.");
+  if (style === "auto") {
+    const found = new Set<string>();
+    for (const values of table.slice(1))
+      fields.forEach((f, j) => {
+        const raw = values[indexes[j]];
+        if (numeric.includes(f) && typeof raw === "string")
+          found.add(numberStyle(raw.trim()));
+      });
+    if (found.has("dot") && found.has("comma"))
+      throw Error(
+        "Tệp dùng lẫn dấu chấm và dấu phẩy thập phân. Sửa tệp trước.",
+      );
+    if (found.has("ask") && !found.has("dot") && !found.has("comma"))
+      throw Error(
+        "Chưa rõ số như 1.234 là một nghìn hai trăm ba mươi tư hay một phẩy hai ba tư. Chọn Kiểu số trong tệp rồi nhập lại.",
+      );
+    style = found.has("comma") ? "comma" : "dot";
+  }
   return table.slice(1).map((values, r) => {
     if (values.length > columns.length) throw Error("Thừa cột dòng " + (r + 2));
     const item = {
@@ -332,7 +435,13 @@ export async function importRows(file: File, defaults: Line) {
         raw instanceof Date
           ? raw.toISOString().slice(0, 10)
           : String(raw ?? "").trim();
-      if (
+      if (value && numeric.includes(f)) {
+        const text =
+          typeof raw === "number" ? cellNumber(raw) : plainNumber(value, style);
+        if (text === undefined)
+          throw Error("Số “" + value + "” không hợp lệ ở dòng " + (r + 2));
+        item[f] = text;
+      } else if (
         value ||
         ["date", "reference", "name", "quantity", "unit"].includes(f)
       )
@@ -344,12 +453,28 @@ export async function importRows(file: File, defaults: Line) {
       !Object.hasOwn(options[item.kind], item.code)
     )
       throw Error("Mã nghiệp vụ không hợp lệ ở dòng " + (r + 2));
+    if (!emits(item.kind)) item.factor = "";
+    else if (!columns.includes("factor") && item.factor) {
+      if (item.unit !== defaults.unit)
+        throw Error("Đơn vị không khớp với hệ số ở dòng " + (r + 2));
+      if (item.kind !== defaults.kind || item.code !== defaults.code)
+        throw Error(
+          "Hệ số đang chọn không thuộc nhóm của dòng " +
+            (r + 2) +
+            ". Thêm cột factor vào tệp.",
+        );
+    }
     if (
-      !columns.includes("factor") &&
-      item.factor &&
-      item.unit !== defaults.unit
+      emits(item.kind) &&
+      citesRate(item.basis) &&
+      (known.has(item.basis) || item.basis === defaults.basis) &&
+      !rateApplies(item, known)
     )
-      throw Error("Đơn vị không khớp với hệ số ở dòng " + (r + 2));
+      throw Error(
+        "Hệ số kết nối không áp dụng cho ngày hoặc đơn vị ở dòng " +
+          (r + 2) +
+          ". Tách tệp theo thời hạn hệ số hoặc thêm cột factor và basis.",
+      );
     return item;
   });
 }

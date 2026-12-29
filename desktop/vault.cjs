@@ -51,6 +51,16 @@ async function backup(home, target, password, root) {
     throw Error("Chọn tên tệp mới ngoài thư mục dữ liệu.");
   await require("./archive.cjs").copy(root, home, target, password, false);
 }
+// Unreadable keys count as sealed, so the user is asked instead of losing protection.
+function wasSealed(home) {
+  const file = join(home, "keys.json");
+  if (!fs.existsSync(file)) return false;
+  try {
+    return keys.protectedFile(file);
+  } catch {
+    return true;
+  }
+}
 function resume(home) {
   const journal = home + ".restoring";
   if (!fs.existsSync(journal)) return;
@@ -105,7 +115,67 @@ function sweep(home) {
       } catch {}
   }
 }
-async function restore(home, image, password, root) {
+// True only while the postmaster named in postmaster.pid still serves this ledger.
+// A crash leaves the file behind, and the system may give its PID to another program.
+async function inUse(home) {
+  const data = join(home, "db");
+  let pid;
+  try {
+    pid = Number(
+      fs.readFileSync(join(data, "postmaster.pid"), "utf8").split("\n")[0],
+    );
+  } catch (error) {
+    if (error.code === "ENOENT") return false;
+    throw error;
+  }
+  if (!Number.isSafeInteger(pid) || pid <= 0) return false;
+  // Accented letters may be printed differently, so any postgres counts then.
+  const plain = /^[\x20-\x7e]+$/.test(data);
+  try {
+    process.kill(pid, 0);
+  } catch (error) {
+    if (error.code === "ESRCH") return false;
+  }
+  try {
+    if (process.platform === "win32") {
+      const { stdout } = await exec(
+        join(
+          process.env.SystemRoot,
+          "System32/WindowsPowerShell/v1.0/powershell.exe",
+        ),
+        [
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          "$p=Get-CimInstance Win32_Process -Filter 'ProcessId=" +
+            pid +
+            "' -ErrorAction Stop; if($p){@{name=$p.Name;line=$p.CommandLine}|ConvertTo-Json -Compress}",
+        ],
+        { windowsHide: true, timeout: 30000 },
+      );
+      if (!stdout.trim()) return false;
+      const { name, line } = JSON.parse(stdout);
+      return (
+        name.toLowerCase() === "postgres.exe" &&
+        (!line || !plain || line.toLowerCase().includes(data.toLowerCase()))
+      );
+    }
+    const { stdout } = await exec(
+      "/bin/ps",
+      ["-ww", "-p", String(pid), "-o", "args="],
+      { timeout: 30000, env: { LC_ALL: "en_US.UTF-8" } },
+    );
+    return stdout.includes("postgres -D " + (plain ? data + " " : ""));
+  } catch (error) {
+    // ps exits with 1 and prints nothing when the process has just ended.
+    if (error.code === 1 && !error.stdout?.trim() && !error.stderr?.trim())
+      return false;
+    return true;
+  }
+}
+// `allowUnsealed` asks the user before a ledger whose keys were bound to the
+// operating system is replaced by one whose keys are only protected by file access.
+async function restore(home, image, password, root, allowUnsealed) {
   const folder = fs.mkdtempSync(join(dirname(home), "restore-"));
   const mount = join(folder, "source"),
     next = join(folder, "new");
@@ -171,17 +241,28 @@ async function restore(home, image, password, root) {
       checkOnly: true,
     });
     await candidate.close();
-    if (keys.available()) keys.protect(next);
-    else if (
-      fs.existsSync(join(home, "keys.json")) &&
-      keys.protectedFile(join(home, "keys.json"))
-    )
+    let sealed = false;
+    try {
+      keys.protect(next);
+      sealed = true;
+    } catch {}
+    if (!sealed && wasSealed(home) && !(await allowUnsealed?.()))
       throw Error("Kho khóa chưa sẵn sàng. Sổ hiện tại được giữ nguyên.");
+    // A computer whose first setup failed has no ledger to keep.
+    if (!fs.existsSync(home)) {
+      fs.renameSync(next, home);
+      return null;
+    }
     const id = String(Date.now());
     const old = home + "-before-" + id;
     const journal = home + ".restoring";
     fs.writeFileSync(journal, id, { flag: "wx", mode: 0o600, flush: true });
-    fs.renameSync(home, old);
+    try {
+      fs.renameSync(home, old);
+    } catch (error) {
+      fs.unlinkSync(journal);
+      throw error;
+    }
     try {
       fs.renameSync(next, home);
     } catch (error) {
@@ -206,4 +287,4 @@ async function prompt(message) {
   ]).catch(() => null);
   return result?.stdout.replace(/\n$/, "");
 }
-module.exports = { backup, restore, prompt, resume, sweep };
+module.exports = { backup, restore, prompt, resume, sweep, inUse };

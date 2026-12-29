@@ -666,3 +666,261 @@ dialog select {
 .recovery-list button {
   margin-top: 14px;
 }
+@media screen {
+  .workspace .home.overview {
+    height: 100%;
+    min-height: 0;
+    padding: 9px 12px;
+    gap: 8px;
+  }
+  .overview .ov-head h1 {
+    margin: 1px 0;
+  }
+  .overview .ov-stats button {
+    padding-block: 7px;
+  }
+  .overview .ov-body {
+    min-height: 158px;
+    height: clamp(165px, 27vh, 300px);
+    flex: none;
+  }
+  .overview .ov-body .ov-months,
+  .overview .ov-results {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: auto;
+  }
+  .overview .ov-results {
+    flex: 1;
+  }
+  .ov-months .ov-title,
+  .overview .sum-title,
+  .report-sub {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 5px;
+  }
+  .overview .ov-title,
+  .report-sub {
+    padding: 3px 10px;
+    min-height: 35px;
+    flex: none;
+  }
+  .overview .ov-title .page-bar,
+  .report-sub .page-bar {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .ov-month-body,
+  .ov-chart-body,
+  .indicator-rows {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+  }
+  .overview .ov-body article {
+    min-height: 0;
+  }
+  .overview .ov-months table :is(td, th) {
+    height: 32px;
+    padding-block: 2px;
+  }
+  .overview .ov-body article small {
+    padding: 4px 10px;
+  }
+  .overview .ov-body article > button {
+    padding-block: 6px;
+  }
+  .overview .ov-chart {
+    height: 29px;
+    padding-block: 2px;
+  }
+  .ov-other {
+    display: none !important;
+  }
+  .workspace .queue {
+    min-height: 0;
+  }
+  .queue .queue-pages {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .queue-list {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+  }
+  .queue-pages button.item {
+    height: 54px;
+    gap: 2px 5px;
+    padding: 4px 8px;
+  }
+  .queue-pages .item b {
+    font-size: 13px;
+  }
+  .queue .verify {
+    gap: 5px;
+    padding: 7px;
+  }
+  .verify > .bar {
+    margin: -7px -7px 0;
+    padding: 5px 7px;
+  }
+  .verify .check-tabs {
+    display: flex;
+    gap: 4px;
+  }
+  .verify .check-tabs button {
+    flex: 1;
+    justify-content: center;
+    min-height: 28px;
+    font-size: 13px;
+    padding: 3px 5px;
+    white-space: nowrap;
+  }
+  .verify .check-tabs [aria-pressed="true"] {
+    background: #165c97;
+    color: white;
+    border-color: #15588d;
+  }
+  .check-part:not([hidden]) {
+    display: grid;
+    gap: 5px;
+  }
+  .verify fieldset {
+    gap: 5px;
+  }
+  .verify .check-part :is(select, input:not([type="checkbox"])) {
+    min-height: 30px;
+    padding-block: 3px;
+  }
+  .verify .check-part label {
+    font-size: 13px;
+  }
+  .verify textarea {
+    resize: vertical;
+    min-height: 40px;
+  }
+  .workspace .report {
+    min-height: 0;
+    flex: 1;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .report > div {
+    min-height: 0;
+  }
+  .report > div:first-child > .card,
+  .report > .card {
+    height: 100%;
+    margin: 0;
+    gap: 5px;
+    padding: 8px 10px;
+  }
+  .report .card > .tools,
+  .report > .card > h3:first-child {
+    margin: -8px -10px 0;
+    padding: 5px 10px;
+    min-height: 33px;
+    flex: none;
+  }
+  .report .line {
+    min-height: 30px;
+    padding: 2px 0;
+  }
+  .report .card button {
+    min-height: 28px;
+    font-size: 13px;
+    padding-block: 3px;
+  }
+  .report .card section {
+    max-height: 32%;
+    flex: none;
+  }
+  .report .indicator-rows {
+    min-height: 32px;
+  }
+  .report .indicator-rows .line {
+    height: 32px;
+    padding: 1px 0;
+  }
+  .report-sub {
+    padding-inline: 0;
+  }
+  .report .report-files > * {
+    flex-shrink: 0;
+  }
+  .permissions-dialog {
+    width: min(800px, 90vw);
+  }
+  .permissions-dialog h3 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+@media screen and (max-height: 750px) {
+  .overview.home > small {
+    display: none;
+  }
+  .overview .ov-head h1 {
+    font-size: 17px;
+  }
+  .overview .ov-stats button {
+    padding: 5px 9px;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+  }
+  .overview .ov-stats button svg {
+    grid-row: auto;
+    width: 18px;
+    height: 18px;
+  }
+  .overview .ov-stats button strong {
+    font-size: 20px;
+  }
+  .workspace .summary div {
+    padding-block: 4px;
+  }
+  .report-files > p {
+    font-size: 13px;
+  }
+  .report .report-files {
+    gap: 3px;
+  }
+  .report .report-files .line {
+    padding: 0;
+  }
+  .verify .check-part {
+    gap: 4px;
+  }
+  .verify .check-part :is(select, input:not([type="checkbox"])) {
+    min-height: 27px;
+    font-size: 13px;
+    padding-block: 2px;
+  }
+  .verify .warn {
+    padding-block: 3px;
+  }
+  .verify .bar button {
+    min-height: 27px;
+    padding-block: 2px;
+  }
+}
+@media print {
+  .page-bar,
+  .print-open {
+    display: none !important;
+  }
+  .ov-other {
+    display: revert;
+  }
+  .indicator-rows {
+    overflow: visible;
+  }
+}

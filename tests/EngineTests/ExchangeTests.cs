@@ -27,8 +27,11 @@ static class ExchangeTests
             throw new Exception("Disabled adapter made a request");
         } catch(Failure e) when(e.Message=="NOT_CONFIGURED") {}
         Console.WriteLine("PASS explicit enable, Bearer, X-API-Key and configurable number placeholder");
-        var pdf=Exchange.SapPdf("""{"d":{"GetPDF":"JVBERi0="}}"""u8.ToArray());
+        var pdf=Exchange.SapPdf("""{"d":{"GetPDF":{"__metadata":{"type":"API_BILLING_DOCUMENT_SRV.GetPDFResult"},"BillingDocumentBinary":"JVBERi0="}}}"""u8.ToArray());
         if(pdf.Length!=5)throw new Exception();
+        foreach(var answer in new[]{"","[]","null","<html/>","""{"d":{}}""","""{"d":{"GetPDF":"JVBERi0="}}""",
+            """{"d":{"GetPDF":{"BillingDocumentBinary":"%"}}}""","""{"d":{"GetPDF":{"BillingDocumentBinary":"QUJD"}}}"""})
+            Reject(()=>Exchange.SapPdf(System.Text.Encoding.UTF8.GetBytes(answer)),"INVALID_PDF");
         var rate=new Exchange.Rate("S3","3","kWh","CO2e","0.2","1",new(2026,1,1),new(2026,12,31),"QA only");
         Exchange.Validate(new(1,[rate]));
         Reject(()=>Exchange.Validate(new(1,[rate,rate])),"RATE_OVERLAP");

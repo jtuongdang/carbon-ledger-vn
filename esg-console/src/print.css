@@ -1,0 +1,194 @@
+.print-modal {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: #e9f0f7;
+  z-index: 10000;
+  color: #193b58;
+}
+.print-buttons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-bottom: 1px solid #b3c5d4;
+  background: white;
+  white-space: nowrap;
+}
+.print-buttons strong {
+  font-size: 16px;
+}
+.print-buttons span {
+  font-size: 12px;
+  color: #4c6378;
+  margin-inline: 6px;
+}
+.print-spacer {
+  flex: 1;
+}
+.print-buttons button {
+  font-size: 13px;
+  padding-inline: 9px;
+}
+.print-buttons [data-format="pdf"] {
+  color: #a72b23;
+}
+.print-buttons [data-format="docx"] {
+  color: #154f9b;
+}
+.print-buttons [data-format="xlsx"] {
+  color: #126744;
+}
+.print-stage {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: #687d90;
+  padding: 10px;
+  outline: 0;
+}
+.print-modal .page-bar {
+  padding: 7px 12px;
+}
+.print-modal .page-count {
+  font-size: 0;
+  margin-left: auto;
+}
+.print-modal .page-bar [role="status"] {
+  font-weight: 550;
+  margin-right: 10px;
+}
+.print-scale {
+  width: max-content;
+  margin: auto;
+}
+.print-other {
+  display: none;
+}
+.print-sample {
+  position: absolute;
+  visibility: hidden;
+  left: -5000px;
+  top: 0;
+}
+.print-sheet {
+  width: 794px;
+  height: 1122px;
+  box-sizing: border-box;
+  position: relative;
+  background: white;
+  box-shadow: 0 3px 10px #172c4080;
+  padding: 40px 46px;
+  color: #18374a;
+  font:
+    14px/1.42 "Inter Variable",
+    sans-serif;
+  overflow-wrap: anywhere;
+  print-color-adjust: exact;
+}
+.print-sheet h1 {
+  font-size: 24px;
+  margin: 14px 0 9px;
+  color: #134a71;
+}
+.print-sheet p {
+  margin: 6px 0 12px;
+  color: #435f74;
+  font-size: 13px;
+}
+.print-brand,
+.print-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #166659;
+  border-bottom: 2px solid #348e85;
+  padding-bottom: 8px;
+  font-size: 12px;
+}
+.print-brand b {
+  font-size: 17px;
+}
+.print-foot {
+  position: absolute;
+  bottom: 28px;
+  left: 46px;
+  right: 46px;
+  border-top: 1px solid #9eb6c7;
+  border-bottom: none;
+  padding: 8px 0 0;
+  color: #38576d;
+}
+.print-sheet table {
+  table-layout: fixed;
+  border-spacing: 0;
+  border-collapse: separate;
+  width: 100%;
+  border-left: 1px solid #c5d6e1;
+}
+.print-sheet :is(td, th) {
+  position: static;
+  padding: 5px 8px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border-right: 1px solid #c5d6e1;
+  border-bottom: 1px solid #c5d6e1;
+  font-size: 13px;
+  height: auto;
+  vertical-align: top;
+  line-height: 1.38;
+}
+.print-sheet th {
+  color: white;
+  background: #184b74;
+}
+.print-sheet :is(th, td):last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+@media print {
+  @page carbon-print {
+    size: A4 portrait;
+    margin: 0;
+  }
+  body:has(.print-modal),
+  html:has(.print-modal) {
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    height: auto !important;
+    display: block !important;
+  }
+  body:has(.print-modal) > :not(.print-modal),
+  .print-modal .print-buttons,
+  .print-modal .page-bar,
+  .print-sample {
+    display: none !important;
+  }
+  .print-modal,
+  .print-modal .print-stage,
+  .print-modal .print-scale,
+  .print-other {
+    display: block !important;
+    position: static !important;
+    overflow: visible !important;
+    zoom: 1 !important;
+    width: auto !important;
+    height: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: white !important;
+  }
+  .print-sheet {
+    page: carbon-print;
+    box-shadow: none;
+    margin: 0;
+    width: 210mm;
+    height: 296.8mm;
+    break-inside: avoid;
+  }
+  .print-scale > div:not(:last-child) {
+    break-after: page;
+  }
+}
