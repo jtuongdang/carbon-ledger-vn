@@ -54,3 +54,24 @@ Equal(Engine.Calculate(historic).total,6.187m);
 if(Vietnam.EngineId(historic)!="vn-1.0.0")throw new Exception("Historic version");
 Console.WriteLine("PASS phase 7: six more fuel categories and historical edition");
 Golden.Run();
+Supplement.Test();
+await ExchangeTests.Run();
+if(Environment.GetEnvironmentVariable("QA_EU_TEMPLATE") is string inputFile){
+    var original=File.ReadAllBytes(inputFile);
+    var output=ExtensionExport.OperatorTemplate(original,"Plant & Co","QA facility","2026",["25232100","2523100010"]);
+    using var oldWorkbook=new System.IO.Compression.ZipArchive(new MemoryStream(original));
+    using var newWorkbook=new System.IO.Compression.ZipArchive(new MemoryStream(output));
+    string Read(System.IO.Compression.ZipArchive zip,string name){
+        using var stream=new StreamReader(zip.GetEntry(name)!.Open());return stream.ReadToEnd();
+    }
+    foreach(var entry in oldWorkbook.Entries){
+        var after=newWorkbook.GetEntry(entry.FullName)!;
+        if(entry.FullName is "xl/worksheets/sheet5.xml" or "xl/worksheets/sheet8.xml"){
+            string[] Formulas(string xml)=>System.Xml.Linq.XDocument.Parse(xml).Descendants().Where(x=>x.Name.LocalName=="f").Select(x=>x.Value).ToArray();
+            var updated=Read(newWorkbook,entry.FullName);
+            if(!Formulas(Read(oldWorkbook,entry.FullName)).SequenceEqual(Formulas(updated))) throw new Exception("Formula changed");
+            if(entry.FullName.EndsWith("5.xml")&&(!updated.Contains("Plant &amp; Co")||!updated.Contains("QA facility")))throw new Exception("Mapping");
+        }else if(entry.FullName!="xl/workbook.xml"&&entry.Crc32!=after.Crc32) throw new Exception("Unexpected edit");
+    }
+    Console.WriteLine("PASS official EU operator template v1.0 2026 in memory, two CN codes, formulas retained");
+}

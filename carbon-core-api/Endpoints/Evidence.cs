@@ -63,7 +63,11 @@ public static class Evidence
         var name = Path.GetFileName(file.FileName);
         using var data = new MemoryStream();
         await file.CopyToAsync(data);
-        var bytes = data.ToArray();
+        return await Ingest(facility,name,data.ToArray(),db,store);
+    }
+    internal static async Task<IResult> Ingest(Guid facility,string name,byte[] bytes,LedgerDb db,Objects store)
+    {
+        Require(bytes.Length is >0 and <=10485760,"FILE_SIZE",413);
         var media = Path.GetExtension(name).ToLowerInvariant() switch
         {
             ".pdf" when bytes.AsSpan().StartsWith("%PDF-"u8) => "application/pdf",

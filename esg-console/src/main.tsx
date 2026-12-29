@@ -32,6 +32,7 @@ import { Security, References, Company } from "./Business";
 import "@fontsource-variable/inter";
 import "./style.css";
 import "./desktop.css";
+import { Supplement } from "./Supplement";
 
 type User = { strong: boolean; name: string; user: string; clients: Client[] };
 const modules = [
@@ -54,6 +55,7 @@ const modules = [
     icon: FileCheck2,
     color: "#6655a9",
   },
+  { title: "Kiểm kê mở rộng", tab: "Mở rộng", icon: Layers3, color: "#12716b" },
 ];
 function Brand() {
   return (
@@ -419,11 +421,18 @@ function App() {
     [sites, setSites] = useState<Facility[]>([]),
     [period, select] = useState("");
   const [tick, update] = useState(0),
-    [revisions, bump] = useState([0, 0, 0, 0]);
+    [revisions, bump] = useState(modules.map(() => 0));
   const help = useRef<HTMLDialogElement>(null),
     year = useRef<HTMLDialogElement>(null);
   const refresh = () => update((x) => x + 1);
+  function discardSupplement() {
+    return (
+      !document.querySelector('.supplement[data-pending="yes"]') ||
+      window.confirm("Kiểm kê mở rộng có dữ liệu chưa lưu. Bỏ thay đổi?")
+    );
+  }
   function reloadPage() {
+    if (page === 4 && !discardSupplement()) return;
     refresh();
     bump((values) => values.map((n, i) => (i === page ? n + 1 : n)));
   }
@@ -434,7 +443,7 @@ function App() {
     go(index);
   }
   function close(index: number) {
-    if (!index) return;
+    if (!index || (index === 4 && !discardSupplement())) return;
     const next = tabs.filter((t) => t !== index);
     changeTabs(next);
     if (index === page) go(next[Math.max(0, tabs.indexOf(index) - 1)]);
@@ -503,7 +512,7 @@ function App() {
     if (!me) return;
     function key(e: KeyboardEvent) {
       if (document.querySelector("dialog[open]")) return;
-      if (e.altKey && /^Digit[1-4]$/.test(e.code))
+      if (e.altKey && /^Digit[1-5]$/.test(e.code))
         open(Number(e.code.slice(-1)) - 1);
       else if (e.ctrlKey && e.key === "F4") close(page);
       else if (e.key === "F1") help.current?.showModal();
@@ -541,6 +550,7 @@ function App() {
       ? { base, site, client, refresh, notify, user: me.user }
       : null;
   const logout = async () => {
+    if (!discardSupplement()) return;
     await request("/logout", {});
     location.reload();
   };
@@ -633,11 +643,14 @@ function App() {
               org={org}
               period={period}
               choose={(id) => {
+                if (!discardSupplement()) return;
                 setSites([]);
                 select("");
                 choose(id);
               }}
-              select={select}
+              select={(next) => {
+                if (next === period || discardSupplement()) select(next);
+              }}
             />
           </>
         )}
@@ -727,6 +740,12 @@ function App() {
                 {i === 0 && <Overview {...context} open={open} />}
                 {i === 1 && <Queue {...context} />}
                 {i === 2 && <Ledger {...context} trace={trace} />}
+                {i === 4 && (
+                  <Supplement
+                    key={context.base + context.site.period}
+                    {...context}
+                  />
+                )}
                 {i === 3 && (
                   <Reports
                     {...context}

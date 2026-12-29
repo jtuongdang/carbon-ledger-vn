@@ -1,0 +1,53 @@
+kind	code	date	reference	name	quantity	unit	factor	basis	gas	gwp	captured	product	note
+DIRECT	WATER	2026-01-10	QA-001	Nước thải	100	m3	2	Dữ liệu giả định	CO2e	1	0		Mô phỏng nội bộ
+DIRECT	WASTE	2026-01-10	QA-002	Chất thải	100	t	2	Dữ liệu giả định	CO2e	1	0		Mô phỏng nội bộ
+DIRECT	PROCESS	2026-01-10	QA-003	Sản xuất	100	t	2	Dữ liệu giả định	CO2e	1	0		Mô phỏng nội bộ
+S3	1	2026-01-10	QA-004	Chuỗi giá trị nhóm 1	10	kg	1	Dữ liệu giả định	CO2e	1	0		Mô phỏng nội bộ
+S3	2	2026-01-10	QA-005	Chuỗi giá trị nhóm 2	10	kg	1	Dữ liệu giả định	CO2e	1	0		Mô phỏng nội bộ
+S3	3	2026-01-10	QA-006	Chuỗi giá trị nhóm 3	10	kg	1	Dữ liệu giả định	CO2e	1	0		Mô phỏng nội bộ
+S3	4	2026-01-10	QA-007	Chuỗi giá trị nhóm 4	10	kg	1	Dữ liệu giả định	CO2e	1	0		Mô phỏng nội bộ
+S3	5	2026-01-10	QA-008	Chuỗi giá trị nhóm 5	10	kg	1	Dữ liệu giả định	CO2e	1	0		Mô phỏng nội bộ
+S3	6	2026-01-10	QA-009	Chuỗi giá trị nhóm 6	10	kg	1	Dữ liệu giả định	CO2e	1	0		Mô phỏng nội bộ
+S3	7	2026-01-10	QA-010	Chuỗi giá trị nhóm 7	10	kg	1	Dữ liệu giả định	CO2e	1	0		Mô phỏng nội bộ
+S3	8	2026-01-10	QA-011	Chuỗi giá trị nhóm 8	10	kg	1	Dữ liệu giả định	CO2e	1	0		Mô phỏng nội bộ
+S3	9	2026-01-10	QA-012	Chuỗi giá trị nhóm 9	10	kg	1	Dữ liệu giả định	CO2e	1	0		Mô phỏng nội bộ
+S3	10	2026-01-10	QA-013	Chuỗi giá trị nhóm 10	10	kg	1	Dữ liệu giả định	CO2e	1	0		Mô phỏng nội bộ
+S3	11	2026-01-10	QA-014	Chuỗi giá trị nhóm 11	10	kg	1	Dữ liệu giả định	CO2e	1	0		Mô phỏng nội bộ
+S3	12	2026-01-10	QA-015	Chuỗi giá trị nhóm 12	10	kg	1	Dữ liệu giả định	CO2e	1	0		Mô phỏng nội bộ
+S3	13	2026-01-10	QA-016	Chuỗi giá trị nhóm 13	10	kg	1	Dữ liệu giả định	CO2e	1	0		Mô phỏng nội bộ
+S3	14	2026-01-10	QA-017	Chuỗi giá trị nhóm 14	10	kg	1	Dữ liệu giả định	CO2e	1	0		Mô phỏng nội bộ
+S3	15	2026-01-10	QA-018	Chuỗi giá trị nhóm 15	10	kg	1	Dữ liệu giả định	CO2e	1	0		Mô phỏng nội bộ
+CREDIT	OPEN	2026-01-10	QA-019	Lô thử CREDIT	20	tCO2e		Dữ liệu giả định	CO2e	1	0	CREDIT-01	Mô phỏng nội bộ
+CREDIT	IN	2026-01-10	QA-020	Lô thử CREDIT	10	tCO2e		Dữ liệu giả định	CO2e	1	0	CREDIT-01	Mô phỏng nội bộ
+CREDIT	USE	2026-01-10	QA-021	Lô thử CREDIT	5	tCO2e		Dữ liệu giả định	CO2e	1	0	CREDIT-01	Mô phỏng nội bộ
+CREDIT	OUT	2026-01-10	QA-022	Lô thử CREDIT	2	tCO2e		Dữ liệu giả định	CO2e	1	0	CREDIT-01	Mô phỏng nội bộ
+CREDIT	CANCEL	2026-01-10	QA-023	Lô thử CREDIT	1	tCO2e		Dữ liệu giả định	CO2e	1	0	CREDIT-01	Mô phỏng nội bộ
+QUOTA	OPEN	2026-01-10	QA-024	Lô thử QUOTA	20	tCO2e		Dữ liệu giả định	CO2e	1	0	QUOTA-01	Mô phỏng nội bộ
+QUOTA	IN	2026-01-10	QA-025	Lô thử QUOTA	10	tCO2e		Dữ liệu giả định	CO2e	1	0	QUOTA-01	Mô phỏng nội bộ
+QUOTA	USE	2026-01-10	QA-026	Lô thử QUOTA	5	tCO2e		Dữ liệu giả định	CO2e	1	0	QUOTA-01	Mô phỏng nội bộ
+QUOTA	OUT	2026-01-10	QA-027	Lô thử QUOTA	2	tCO2e		Dữ liệu giả định	CO2e	1	0	QUOTA-01	Mô phỏng nội bộ
+QUOTA	CANCEL	2026-01-10	QA-028	Lô thử QUOTA	1	tCO2e		Dữ liệu giả định	CO2e	1	0	QUOTA-01	Mô phỏng nội bộ
+PRODUCT	OUTPUT	2026-01-10	QA-029	Thành phẩm	10	t		Dữ liệu giả định	CO2e	1	0	SP01	Mô phỏng nội bộ
+LCA	RAW	2026-01-10	QA-030	Giai đoạn RAW	100	kg	2	Dữ liệu giả định	CO2e	1	0	SP01	Mô phỏng nội bộ
+LCA	MAKE	2026-01-10	QA-031	Giai đoạn MAKE	100	kg	2	Dữ liệu giả định	CO2e	1	0	SP01	Mô phỏng nội bộ
+LCA	SHIP	2026-01-10	QA-032	Giai đoạn SHIP	100	kg	2	Dữ liệu giả định	CO2e	1	0	SP01	Mô phỏng nội bộ
+LCA	USE	2026-01-10	QA-033	Giai đoạn USE	100	kg	2	Dữ liệu giả định	CO2e	1	0	SP01	Mô phỏng nội bộ
+LCA	END	2026-01-10	QA-034	Giai đoạn END	100	kg	2	Dữ liệu giả định	CO2e	1	0	SP01	Mô phỏng nội bộ
+ESG	ENERGY	2026-01-10	QA-035	Chỉ tiêu ENERGY	100	MWh		Dữ liệu giả định	CO2e	1	0		Mô phỏng nội bộ
+ESG	WATER	2026-01-10	QA-036	Chỉ tiêu WATER	250	m3		Dữ liệu giả định	CO2e	1	0		Mô phỏng nội bộ
+ESG	EFFLUENT	2026-01-10	QA-037	Chỉ tiêu EFFLUENT	180	m3		Dữ liệu giả định	CO2e	1	0		Mô phỏng nội bộ
+ESG	WASTE	2026-01-10	QA-038	Chỉ tiêu WASTE	10	t		Dữ liệu giả định	CO2e	1	0		Mô phỏng nội bộ
+ESG	RECYCLED	2026-01-10	QA-039	Chỉ tiêu RECYCLED	4	t		Dữ liệu giả định	CO2e	1	0		Mô phỏng nội bộ
+ESG	STAFF	2026-01-10	QA-040	Chỉ tiêu STAFF	100	person		Dữ liệu giả định	CO2e	1	0		Mô phỏng nội bộ
+ESG	WOMEN	2026-01-10	QA-041	Chỉ tiêu WOMEN	45	person		Dữ liệu giả định	CO2e	1	0		Mô phỏng nội bộ
+ESG	TRAINING	2026-01-10	QA-042	Chỉ tiêu TRAINING	32	h		Dữ liệu giả định	CO2e	1	0		Mô phỏng nội bộ
+ESG	INJURY	2026-01-10	QA-043	Chỉ tiêu INJURY	0	case		Dữ liệu giả định	CO2e	1	0		Mô phỏng nội bộ
+ESG	BOARD	2026-01-10	QA-044	Chỉ tiêu BOARD	5	person		Dữ liệu giả định	CO2e	1	0		Mô phỏng nội bộ
+ESG	INDEPENDENT	2026-01-10	QA-045	Chỉ tiêu INDEPENDENT	1	person		Dữ liệu giả định	CO2e	1	0		Mô phỏng nội bộ
+ESG	ETHICS	2026-01-10	QA-046	Chỉ tiêu ETHICS	0	case		Dữ liệu giả định	CO2e	1	0		Mô phỏng nội bộ
+ESG	AUDIT	2026-01-10	QA-047	Chỉ tiêu AUDIT	2	case		Dữ liệu giả định	CO2e	1	0		Mô phỏng nội bộ
+CBAM	OUTPUT	2026-01-10	QA-048	Mặt hàng thử	100	t		Dữ liệu giả định	CO2e	1	0	CB01	25232100
+CBAM	DIRECT	2026-01-10	QA-049	Mặt hàng thử	75	tCO2e		Dữ liệu giả định	CO2e	1	0	CB01	Ranh giới giả định
+CBAM	INDIRECT	2026-01-10	QA-050	Mặt hàng thử	20	tCO2e		Dữ liệu giả định	CO2e	1	0	CB01	Ranh giới giả định
+CBAM	PRECURSOR	2026-01-10	QA-051	Mặt hàng thử	5	tCO2e		Dữ liệu giả định	CO2e	1	0	CB01	Ranh giới giả định
+CBAM	IMPORT	2026-01-10	QA-052	Mặt hàng thử	60	t		Dữ liệu giả định	CO2e	1	0	CB01	Ranh giới giả định

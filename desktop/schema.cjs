@@ -7,7 +7,10 @@ const { join, resolve } = require("node:path");
 const { randomBytes } = require("node:crypto");
 const base = 3;
 // { version: 4, file: "004-ten.sql" }. Tệp không được chứa BEGIN, COMMIT hoặc ROLLBACK.
-const migrations = [{ version: 4, file: "004-recovery.sql" }];
+const migrations = [
+  { version: 4, file: "004-recovery.sql" },
+  { version: 5, file: "005-extension.sql" },
+];
 const latest = () => migrations.at(-1)?.version ?? base;
 function refuse(newer) {
   return Object.assign(Error("Unsupported data version"), {

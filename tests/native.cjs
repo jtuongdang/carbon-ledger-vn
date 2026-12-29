@@ -7,7 +7,9 @@ const { spawn } = require("node:child_process"),
   { once } = require("node:events");
 const assert = require("node:assert/strict");
 const root = resolve(process.env.QA_RUNTIME || ".native/runtime");
-const data = fs.mkdtempSync(resolve(".native/qa-"));
+const profile=fs.mkdtempSync(resolve(".native/test-profile-"));
+const data=join(profile,"ledger");
+fs.mkdirSync(data,{mode:0o700});
 process.loadEnvFile(".env");
 const config = generate();
 for (const key of [
@@ -64,6 +66,7 @@ async function main() {
       UI: "http://127.0.0.1:15176",
       OUT: "fixtures/generated/qa",
       QA_PRODUCTS: "2",
+      QA_PRIVATE_ROOT: profile,
     };
     for (const line of process.argv.length > 2
       ? process.argv.slice(2).map((path) => "node " + path)
@@ -102,7 +105,7 @@ async function main() {
   }
   // QA_KEEP giữ lại sổ thử đã tắt, ví dụ để làm QA_LEDGER cho tests/migrate.cjs.
   if (process.env.QA_KEEP) fs.renameSync(data, resolve(process.env.QA_KEEP));
-  else fs.rmSync(data, { recursive: true, force: true });
+  fs.rmSync(profile, { recursive: true, force: true });
 }
 main().catch((e) => {
   console.error(e.message, data);

@@ -285,6 +285,26 @@ function installMenu() {
           accelerator: "CmdOrCtrl+" + (i + 1),
           click: command(i),
         })),
+        { label: "Kiểm kê mở rộng", accelerator: "Alt+5", click: command(4) },
+        {
+          label: "Mở thư mục kết nối",
+          click: async () => {
+            try {
+              const folder = join(profile, "connections");
+              require("node:fs").mkdirSync(folder, {
+                recursive: true,
+                mode: 0o700,
+              });
+              const error = await require("electron").shell.openPath(folder);
+              if (error) throw Error();
+            } catch {
+              dialog.showErrorBox(
+                name,
+                "Không mở được thư mục kết nối trên máy.",
+              );
+            }
+          },
+        },
         { type: "separator" },
         {
           label: "Đóng thẻ",

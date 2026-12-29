@@ -22,6 +22,7 @@ for (const file of [
   env.QA_APP,
   join(env.QA_RUNTIME, "jobs", "python.exe"),
   join(env.QA_RUNTIME, "sql", "migrations", "004-recovery.sql"),
+  join(env.QA_RUNTIME, "sql", "migrations", "005-extension.sql"),
 ])
   assert(fs.existsSync(file), file);
 fs.mkdirSync(".native", { recursive: true });

@@ -1,14 +1,16 @@
-# CarbonLedger VN Desktop 1.4.0
+# CarbonLedger VN Desktop 1.5.0
 
-**Bản ứng viên phát hành.** [Xem kiểm thử, điều kiện còn thiếu và cách nâng cấp](docs/desktop/kiem-thu-1.4.0.md). Sao lưu trước khi mở phiên bản mới. Sổ mốc 4 không mở được bằng bản 1.3.1.
+**Bản kiểm thử nội bộ, mặc định chỉ dùng trên máy.** [Xem kiểm thử, điều kiện còn thiếu và cách nâng cấp](docs/desktop/kiem-thu-1.5.0.md). Sao lưu trước khi mở phiên bản mới. Sổ mốc 5 không mở được bằng bản 1.4.0.
 
-**Mac Apple Silicon, macOS 15 trở lên.** Mở [bộ cài DMG](desktop/release/CarbonLedger-VN-1.4.0-arm64.dmg), kéo ứng dụng vào Applications. Đã đóng gói cơ sở dữ liệu, trình đọc chứng từ và bộ tính toán. Ứng dụng chạy trên một máy và không cần Docker Desktop hoặc mạng để làm việc. Bản ký cục bộ chưa được Apple công chứng.
+**Thử trên Mac bằng hồ sơ riêng** · Mở [Thu-noi-bo.command](Thu-noi-bo.command), chọn kỳ 2026 rồi vào **Kiểm kê mở rộng → Kết nối** để nhập [52 dòng giả định](docs/desktop/mau-noi-bo-2026.tsv). [Cách đối chiếu và gắn dịch vụ sau này](docs/desktop/kiem-thu-1.5.0.md).
+
+**Mac Apple Silicon, macOS 15 trở lên.** Mở [bộ cài DMG](desktop/release/CarbonLedger-VN-1.5.0-arm64.dmg), kéo ứng dụng vào Applications. Đã đóng gói cơ sở dữ liệu, trình đọc chứng từ và bộ tính toán. Ứng dụng chạy trên một máy và không cần Docker Desktop hoặc mạng để làm việc. Bản ký cục bộ chưa được Apple công chứng.
 
 - [Cài đặt và khởi tạo](docs/desktop/CAI-DAT.txt) · [Vận hành, chuyển dữ liệu và kiểm thử](docs/desktop/Standalone.md)
 - [Phạm vi, 32 bản ghi hệ số và nghiệm thu](docs/desktop/Phases-5-14.md) · [Giao diện desktop](docs/desktop/tong-quan-1.3.1.png)
-- [Bộ cài thử Windows x64](desktop/release/CarbonLedger-VN-1.4.0-win-x64.exe) chưa ký Authenticode, cần chạy thử trên máy Windows riêng trước khi sử dụng với dữ liệu thật.
+- [Bộ cài thử Windows x64](desktop/release/CarbonLedger-VN-1.5.0-win-x64.exe) chưa ký Authenticode, cần chạy thử trên máy Windows riêng trước khi sử dụng với dữ liệu thật.
 - **Quản trị → Bảo mật tài khoản** để ghép TOTP. **Doanh nghiệp mới** tạo hồ sơ riêng và tài khoản nhập liệu. **Kiểm tra kho dữ liệu** và **Sao lưu mã hóa** cần tài khoản hse đã bật MFA.
-- Dùng **⌘1–⌘4** để chuyển phân hệ, **⌘5** để xem hệ số, **⌘W** đóng thẻ, **F1** mở trợ giúp. Trên máy phát triển, chạy `./run-desktop.sh` để mở bản đóng gói.
+- Dùng **Alt+5** để mở Kiểm kê mở rộng, **⌘1–⌘4** để chuyển phân hệ, **⌘5** để xem hệ số, **⌘W** đóng thẻ, **F1** mở trợ giúp. Trên máy phát triển, chạy `./run-desktop.sh` để mở bản đóng gói.
 
 ## Môi trường Docker cũ dành cho phát triển
 

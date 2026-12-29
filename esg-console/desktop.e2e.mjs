@@ -166,6 +166,12 @@ try {
     .waitFor();
   await page.keyboard.press("Escape");
   console.log("PASS Mac: replay, journal integrity and report-to-ledger trace");
+  await menu("Kiểm kê mở rộng");
+  const ext = page.locator(".supplement");
+  await ext.getByRole("button", { name: "Kết nối", exact: true }).click();
+  await ext.getByText("Chỉ dùng trên máy").waitFor();
+  await ext.getByRole("link", { name: "Tải mẫu cấu hình" }).waitFor();
+  console.log("PASS packaged supplement offline with optional local connectors");
   await page.getByRole("button", { name: "Đăng xuất" }).click();
   await page.locator(".login").waitFor();
   console.log(

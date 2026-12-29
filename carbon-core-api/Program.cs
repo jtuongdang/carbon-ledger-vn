@@ -106,6 +106,9 @@ api.AddEndpointFilter(async (context, next) =>
     return result;
 });
 Operations.Routes(api);
+ExtensionsApi.Routes(api);
+ExtensionExport.Routes(api);
+if(LocalStore.Enabled)Exchange.Routes(api);
 Companies.Routes(app,api);
 Evidence.Routes(api);
 Review.Routes(api);

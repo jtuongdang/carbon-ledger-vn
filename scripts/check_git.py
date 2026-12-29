@@ -24,11 +24,11 @@ def check():
         raise RuntimeError("Cannot inspect ignore rules")
     rejected = {os.fsdecode(p): "ignored file is tracked" for p in ignored.stdout.split(b"\0") if p}
     forbidden = re.compile(
-        r"(^|/)(?:credentials|secrets|private|ledger|backups?)(?:/|$)|"
+        r"(^|/)(?:credentials|connections|secrets|private|ledger|backups?)(?:/|$)|"
         r"(^|/)(?:keys|credentials|service[-_]account)\.json$|"
         r"(^|/)(?:id_rsa|id_ed25519)(?:\.|$)|"
         r"(?:tai[-_ ]khoan|mat[-_ ]khau|passwords)|"
-        r"\.(?:pem|key|pfx|p12|keystore|clvn|clbackup|clupdate|dump|backup|sqlite3?|db|dmg|exe|zip)$",
+        r"\.(?:pem|key|pfx|p12|keystore|clvn|clbackup|clupdate|clsync(?:\.lock)?|dump|backup|sqlite3?|db|dmg|exe|zip)$",
         re.I,
     )
     private = re.compile(
@@ -52,6 +52,18 @@ def check():
             rejected[name] = "symlinks and submodules require review"
             continue
         data = git("show", ":" + name)
+        # A connection file can be renamed or moved outside the ignored folder.
+        if name.lower().endswith((".json", ".txt", ".conf", ".config")):
+            try:
+                cfg = json.loads(data.decode("utf-8-sig"))
+            except (ValueError, RecursionError):
+                cfg = None
+            if isinstance(cfg, dict) and (
+                "shareKey" in cfg
+                or any(isinstance(cfg.get(k), dict) and ("token" in cfg[k] or "url" in cfg[k])
+                       for k in ("sap", "invoices", "factors"))
+            ):
+                rejected[name] = "local connector configuration"
         if private.search(data):
             rejected[name] = "credential signature"
         if any(value in data for value in values):

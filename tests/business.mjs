@@ -3,7 +3,7 @@ import { env, enroll } from "./mfa.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 const profile = {
   year: 2026,
   expected: ["GRID", "DO"],
@@ -124,6 +124,36 @@ const run = await h.call(
   { "If-Match": p.input_hash },
 );
 const root = base + "/runs/" + run.run;
+const [header, ...rows] = readFileSync(
+  "docs/desktop/mau-noi-bo-2026.tsv",
+  "utf8",
+)
+  .trim()
+  .split(/\r?\n/)
+  .map((row) => row.split("\t"));
+const items = rows.map((row) =>
+  Object.fromEntries(header.map((name, i) => [name, row[i]])),
+);
+const calc = await e.call(path + "/supplement", {
+  revision: 0,
+  action: "PREVIEW",
+  items,
+  reason: "QA",
+});
+assert.equal(calc.core.total, "8.872269160000");
+assert.equal(calc.report.rows.length, 52);
+assert.equal(calc.report.direct, "0.6");
+assert.equal(calc.report.valueChain, "0.15");
+assert.equal(calc.report.combined, "9.62226916");
+assert.equal(calc.report.balances["CREDIT/CREDIT-01"], "22");
+assert.equal(calc.report.balances["QUOTA/QUOTA-01"], "22");
+assert.equal(calc.report.products[0].intensity, "0.1");
+assert.equal(calc.report.metrics.WOMEN_PCT, "45");
+assert.equal(calc.report.goods[0].directPerTonne, "0.8");
+assert.deepEqual(calc.report.warnings, []);
+console.log(
+  "PASS 52 simulated rows, ledger preserved, all supplemental modules, totals and exclusions",
+);
 assert.equal((await h.call(root + "/replay")).match, true);
 await e.call(root + "/exports", { kind: "VN06_DOCX" }, 403);
 const job = await h.call(root + "/exports", { kind: "EVIDENCE_ZIP" }, 202);

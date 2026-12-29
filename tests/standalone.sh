@@ -20,6 +20,9 @@ if [[ -n "${QA_LEDGER:-}" ]]; then
  node tests/upgrade.cjs
 fi
 node tests/native.cjs
+node tests/native.cjs tests/extension.mjs
+node tests/native.cjs esg-console/supplement.e2e.mjs
+node tests/native.cjs tests/exchange.mjs
 node tests/native.cjs esg-console/overview.e2e.mjs
 node tests/native.cjs esg-console/totals.e2e.mjs
 node tests/native.cjs tests/manager-recovery.mjs

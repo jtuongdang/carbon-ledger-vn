@@ -112,6 +112,14 @@ async function test() {
       before.files.reports,
   );
 
+  await open(home, async (ask) => {
+    await ask(
+      "DROP TABLE ledger.extension_versions; DELETE FROM ledger.schema_migrations WHERE version=5",
+    );
+  });
+  fs.writeFileSync(join(home, "installed"), "4\n");
+  assert.deepEqual(await state(home), before);
+  console.log("PASS upgrade from 4 installs supplementary ledger");
   // A real v3 ledger has neither the tracking table nor the recovery tables.
   await open(home, async (ask) => {
     await ask(

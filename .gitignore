@@ -50,6 +50,8 @@ postmaster.pid
 *.xls
 *.docx
 *.csv
+*.tsv
+!docs/desktop/mau-noi-bo-2026.tsv
 fixtures/generated/
 
 # Installers, builds and temporary runtimes
@@ -88,3 +90,8 @@ venv/
 .idea/
 .vscode/
 
+connections/
+*.clsync
+*.clsync.lock
+# Per-company connection files, including downloads outside connections/
+????????-????-????-????-????????????.json

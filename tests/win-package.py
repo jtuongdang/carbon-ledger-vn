@@ -29,6 +29,7 @@ with tempfile.TemporaryDirectory(dir=".native") as d:
     print("PASS NSIS SHA-256, Microsoft runtime and",total,"matching payload files")
     runtime=root/"resources/runtime"
     assert (runtime/"sql/migrations/004-recovery.sql").is_file()
+    assert (runtime/"sql/migrations/005-extension.sql").is_file()
     assert not (runtime/"jobs/Lib/site-packages/PIL").exists()
     for exe in [root/"CarbonLedger VN.exe",*(runtime/f for f in ["api/Carbon.exe","pg/bin/psql.exe","pg/bin/initdb.exe","pg/bin/postgres.exe","jobs/python.exe","pg/lib/btree_gist.dll"])]:
         with exe.open("rb") as f:

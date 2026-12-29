@@ -1,4 +1,7 @@
-CarbonLedger VN Desktop 1.4.0
+CarbonLedger VN Desktop 1.5.0 · Kiểm thử nội bộ
+
+Mặc định chỉ làm việc trên máy. Dùng Alt+5 (Option+5 trên Mac) để mở Kiểm kê mở rộng. Nhập thử bằng dữ liệu giả, chọn Thêm dòng, Tính thử và Lưu nháp. Dữ liệu bổ sung tách khỏi sổ đã khóa. Chỉ dùng báo cáo để đối chiếu nội bộ.
+Chưa cần cấu hình nhà cung cấp. Khi đã có dịch vụ tương thích, quản lý HSE vào Kết nối, tải mẫu JSON và giữ nguyên tên. Chọn Nghiệp vụ → Mở thư mục kết nối. Đặt tệp ở đó, chỉ đổi enabled thành true cho dịch vụ đã điền URL HTTPS. Tắt bằng false rồi mở lại thẻ. Cất riêng tệp này vì có thể chứa khóa truy cập. Không gửi lên Git, email hoặc chat. Mẫu CBAM-2026.xlsx cần có sẵn trong thư mục này nếu muốn xuất nháp Excel.
 Mac Apple Silicon • macOS 15 trở lên
 
 1. Kéo CarbonLedger VN.app vào Applications. Mở từ Applications. Có thể tháo ảnh đĩa sau khi chép. Không cần Docker Desktop, tài khoản đám mây, .NET, Python hoặc PostgreSQL cài riêng.
@@ -13,7 +16,7 @@ Bản này chạy trên một máy. Các hồ sơ đã chuyển từ Docker là 
 7. Quản lý cho phép thêm cơ sở, thiết bị và nhân viên nhập liệu. Xem kế hoạch tại Xu hướng. Vận tải thuê ngoài cần hệ số có nguồn do doanh nghiệp cung cấp. Bảng cường độ sản phẩm dùng để đối chiếu nội bộ, chưa phải tờ khai CBAM.
 8. Trong Trợ giúp, chọn Giấy phép và kích hoạt để sao chép mã cài đặt hoặc nhập tệp .clvn. Để kiểm tra bộ cài mới, giữ tệp .clupdate cạnh bộ cài rồi chọn Xác minh bản cập nhật. Ứng dụng không tự cài hay gửi dữ liệu ra ngoài.
 
-Trước khi nâng cấp, hãy sao lưu bằng bản cũ. Sổ đã nâng lên mốc 4 không mở bằng bản cũ. Bản sao phải được phục hồi trên cùng hệ điều hành. Mac vẫn đọc được bản .dmg cũ. Khi sổ không mở, chọn Phục hồi từ bản sao và nhập mật khẩu sao lưu. Không dùng tệp của người lạ.
+Trước khi nâng cấp, hãy sao lưu bằng bản cũ. Sổ đã nâng lên mốc 5 không mở bằng bản cũ. Bản sao phải được phục hồi trên cùng hệ điều hành. Mac vẫn đọc được bản .dmg cũ. Khi sổ không mở, chọn Phục hồi từ bản sao và nhập mật khẩu sao lưu. Không dùng tệp của người lạ.
 Sau khi sao lưu thành công, ứng dụng dùng kho khóa hệ điều hành nếu khả dụng. Đừng chuyển riêng thư mục sổ sang máy khác. Giữ bản sao và mật khẩu ở hai nơi an toàn.
 Sau khi bật OTP cho hse, mở Bảo mật, nhập mật khẩu và tạo 10 mã khôi phục. Mỗi mã dùng một lần. Mất thiết bị cần mật khẩu và một mã. Quên mật khẩu cần OTP và một mã. Tạo mã mới vô hiệu hóa bộ cũ trên sổ hiện tại. Sau khi phục hồi sổ cũ, tạo lại mã để tránh dùng lại bộ mã cũ.
 Phiên tự khóa khi khóa màn hình, ngủ máy hoặc sau 15 phút máy không có thao tác. Phím tắt ⌘⇧L. Lưu dữ liệu trước khi rời máy.
