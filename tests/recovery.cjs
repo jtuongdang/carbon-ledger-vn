@@ -93,6 +93,13 @@ async function test() {
     assert.equal((await badLogin()).status, 429);
     console.log("PASS rate limit persists across restarts");
     await login();
+    await app.sql(
+      "-c",
+      "update ledger.local_sessions set valid_until=now()-interval '1 second'",
+    );
+    assert.equal((await call("/me")).status, 401);
+    console.log("PASS expired session is refused");
+    await login();
     for (let i = 0; i < 60; i++) {
       const state = (
         await app.sql(

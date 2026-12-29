@@ -1,6 +1,16 @@
-const { app, BrowserWindow, Menu, dialog, session } = require("electron");
+const {
+  app,
+  BrowserWindow,
+  Menu,
+  dialog,
+  session,
+  safeStorage,
+  powerMonitor,
+} = require("electron");
 const { join } = require("node:path");
 const native = require("./native.cjs");
+const keys = require("./keys.cjs");
+const fs = require("node:fs");
 const name = "CarbonLedger VN";
 app.setName(name);
 const profile =
@@ -36,6 +46,14 @@ async function connect() {
   if (!win || win.isDestroyed() || quitting || busy) return;
   await win.loadFile(join(__dirname, "startup.html"));
   try {
+    require("./vault.cjs").sweep(home);
+  } catch {
+    dialog.showErrorBox(
+      name,
+      "Chưa dọn được bản phục hồi tạm. Kiểm tra và tháo ảnh đĩa CarbonLedger Backup trong Tiện ích ổ đĩa.",
+    );
+  }
+  try {
     starting ??= native.start(root, home, {
       onFailure: () => {
         if (!quitting) {
@@ -51,55 +69,79 @@ async function connect() {
     service = await starting;
     origin = service.origin;
     if (!quitting && win && !win.isDestroyed()) await win.loadURL(origin);
-  } catch {
+  } catch (error) {
     if (!win || win.isDestroyed() || quitting || busy) return;
     await shutdown();
+    const newer = error.code === "NEWER_LEDGER";
     const { response } = await dialog.showMessageBox(win, {
       type: "warning",
       title: name,
-      message: "Không thể mở sổ kiểm kê trên máy này.",
-      detail:
-        "Kiểm tra dung lượng đĩa và quyền ghi. Không xóa thư mục dữ liệu. Nhật ký nằm tại " +
-        join(home, "desktop.log"),
-      buttons: ["Thử lại", "Thoát"],
+      message: newer
+        ? "Sổ này được tạo bởi bản CarbonLedger VN mới hơn."
+        : "Không thể mở sổ kiểm kê trên máy này.",
+      detail: newer
+        ? "Cài lại bản mới nhất để mở sổ. Không xóa thư mục dữ liệu."
+        : "Kiểm tra dung lượng đĩa và quyền ghi. Không xóa thư mục dữ liệu. Nhật ký nằm tại " +
+          join(home, "desktop.log"),
+      buttons: newer
+        ? ["Thử lại", "Thoát"]
+        : ["Thử lại", "Thoát", "Phục hồi từ bản sao…"],
       cancelId: 1,
     });
     if (response === 0) return connect();
+    if (!newer && response === 2) return manageData(true, true);
     app.quit();
   }
 }
 
-async function manageData(recover) {
-  if (busy || !service || quitting || !win) return;
+async function manageData(recover, emergency = false) {
+  if (busy || locking || quitting || !win || (!service && !emergency)) return;
   busy = true;
   const vault = require("./vault.cjs");
   let restart = false;
   try {
-    const headers = { "X-Desktop": service.token };
-    const setup = await (
-      await fetch(origin + "/api/setup", { headers })
-    ).json();
-    const [cookie] = await session.defaultSession.cookies.get({
-      url: origin,
-      name: "carbon_session",
-    });
-    const identity = await fetch(origin + "/api/me", {
-      headers: {
-        ...headers,
-        Cookie: cookie ? "carbon_session=" + cookie.value : "",
-      },
-      redirect: "error",
-    });
-    const owner = identity.ok ? await identity.json() : null;
-    if (
-      !(recover === true && setup.required) &&
-      !(owner?.name === "hse" && owner.strong)
-    ) {
-      dialog.showErrorBox(
-        name,
-        "Đăng nhập hse và bật xác thực hai bước trước khi quản lý bản sao lưu.",
-      );
-      return;
+    if (emergency) {
+      if (service || recover !== true)
+        throw Error("Không thể phục hồi khi sổ đang mở.");
+      const pidFile = join(home, "db/postmaster.pid");
+      if (fs.existsSync(pidFile)) {
+        const pid = Number(fs.readFileSync(pidFile, "utf8").split("\n")[0]);
+        if (Number.isSafeInteger(pid) && pid > 0) {
+          try {
+            process.kill(pid, 0);
+            throw Error("Sổ vẫn đang được sử dụng.");
+          } catch (e) {
+            if (e.code !== "ESRCH") throw e;
+          }
+        }
+      }
+    } else {
+      const headers = { "X-Desktop": service.token };
+      const setup = await (
+        await fetch(origin + "/api/setup", { headers })
+      ).json();
+      const [cookie] = await session.defaultSession.cookies.get({
+        url: origin,
+        name: "carbon_session",
+      });
+      const identity = await fetch(origin + "/api/me", {
+        headers: {
+          ...headers,
+          Cookie: cookie ? "carbon_session=" + cookie.value : "",
+        },
+        redirect: "error",
+      });
+      const owner = identity.ok ? await identity.json() : null;
+      if (
+        !(recover === true && setup.required) &&
+        !(owner?.name === "hse" && owner.strong)
+      ) {
+        dialog.showErrorBox(
+          name,
+          "Đăng nhập hse và bật xác thực hai bước trước khi quản lý bản sao lưu.",
+        );
+        return;
+      }
     }
     if (recover === "check") {
       const result = await service.inspect();
@@ -114,8 +156,14 @@ async function manageData(recover) {
       });
       return;
     }
-    const ext = process.platform === "win32" ? "clbackup" : "dmg";
-    const filters = [{ name: "Bản sao mã hóa", extensions: [ext] }];
+    const ext = "clbackup";
+    const filters = [
+      {
+        name: "Bản sao mã hóa",
+        extensions:
+          recover && process.platform === "darwin" ? [ext, "dmg"] : [ext],
+      },
+    ];
     const choice = recover
       ? await dialog.showOpenDialog(win, {
           properties: ["openFile"],
@@ -174,6 +222,18 @@ async function manageData(recover) {
     } else {
       await vault.backup(home, choice.filePath, password, root);
       detail = choice.filePath;
+      if (keys.available()) {
+        try {
+          keys.protect(home);
+          detail +=
+            "\nKhóa của sổ trên máy đã được bảo vệ bằng kho khóa hệ điều hành.";
+        } catch {
+          detail +=
+            "\nChưa thể bảo vệ khóa trên máy. Kiểm tra kho khóa hệ điều hành.";
+        }
+      } else
+        detail +=
+          "\nKho khóa hệ điều hành chưa khả dụng. Hãy bảo vệ thư mục sổ.";
     }
     await dialog.showMessageBox(win, {
       message: recover ? "Đã phục hồi dữ liệu" : "Đã sao lưu và kiểm tra tệp",
@@ -183,7 +243,27 @@ async function manageData(recover) {
     dialog.showErrorBox(name, "Thao tác chưa hoàn tất. " + e.message);
   } finally {
     busy = false;
-    if (restart) await connect();
+    if (restart || emergency) await connect();
+    if (pendingLock) await lockWorkspace();
+  }
+}
+let pendingLock = false;
+let locking = false;
+async function lockWorkspace() {
+  pendingLock = busy;
+  if (busy || locking || !service || !win || quitting) return;
+  locking = true;
+  const current = service;
+  try {
+    await win.loadFile(join(__dirname, "startup.html"));
+    await session.defaultSession.clearStorageData({ storages: ["cookies"] });
+    await current.sql("-c", "DELETE FROM ledger.local_sessions");
+    if (current === service && win && !quitting) await win.loadURL(origin);
+  } catch {
+    // Never redisplay a potentially authenticated page after a failed lock.
+    app.quit();
+  } finally {
+    locking = false;
   }
 }
 function command(key) {
@@ -215,6 +295,11 @@ function installMenu() {
           label: "Làm mới phân hệ",
           accelerator: "CmdOrCtrl+R",
           click: command("refresh"),
+        },
+        {
+          label: "Khóa phiên làm việc",
+          accelerator: "CmdOrCtrl+Shift+L",
+          click: lockWorkspace,
         },
         { label: "Kết nối lại", click: connect },
       ],
@@ -327,6 +412,17 @@ else {
     } else if (app.isReady()) create();
   });
   app.whenReady().then(() => {
+    keys.configure(safeStorage);
+    powerMonitor.on("lock-screen", lockWorkspace);
+    powerMonitor.on("suspend", lockWorkspace);
+    let idleLocked = false;
+    setInterval(() => {
+      if (powerMonitor.getSystemIdleTime() < 900) idleLocked = false;
+      else if (!idleLocked) {
+        idleLocked = true;
+        void lockWorkspace();
+      }
+    }, 5000).unref();
     session.defaultSession.setPermissionCheckHandler(() => false);
     session.defaultSession.webRequest.onBeforeSendHeaders(
       { urls: ["http://127.0.0.1/*"] },

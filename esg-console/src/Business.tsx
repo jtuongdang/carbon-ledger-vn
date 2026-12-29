@@ -40,6 +40,7 @@ function error(e: unknown) {
 }
 export function Security({ strong, name }: { strong: boolean; name: string }) {
   const popup = useRef<HTMLDialogElement>(null);
+  const [codes, setCodes] = useState<string[]>([]);
   const [key, set] = useState(""),
     [warning, warn] = useState(""),
     [busy, wait] = useState(false);
@@ -62,130 +63,174 @@ export function Security({ strong, name }: { strong: boolean; name: string }) {
         ref={popup}
         onClose={() => {
           set("");
+          setCodes([]);
           popup.current?.querySelector("form")?.reset();
         }}
       >
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const data = Object.fromEntries(new FormData(e.currentTarget));
-            wait(true);
-            warn("");
-            try {
-              if (!key && !strong) {
-                const r = await request("/security/start", {
-                  password: data.password,
-                });
-                set(r.secret);
-              } else {
-                if (data.newPassword !== data.repeat) {
-                  warn("Mật khẩu nhập lại chưa khớp.");
-                  return;
-                }
-                await request(
-                  strong ? "/security/password" : "/security/confirm",
-                  {
-                    password: data.password,
-                    code: data.code,
-                    newPassword: data.newPassword,
-                  },
-                );
-                location.reload();
-              }
-            } catch (e) {
-              warn(error(e));
-            } finally {
-              wait(false);
-            }
-          }}
-        >
-          <h3>
-            {strong
-              ? "Đổi mật khẩu · Đã bật xác thực hai bước"
-              : "Bật xác thực hai bước"}{" "}
-            · {name}
-          </h3>
-          <label>
-            Mật khẩu hiện tại
-            <input
-              type="password"
-              required
-              autoComplete="current-password"
-              name="password"
-            />
-          </label>
-          {!strong && !key && (
+        {codes.length > 0 ? (
+          <section className="recovery-list">
+            <h3>Mã khôi phục tài khoản HSE</h3>
             <p>
-              Dùng ứng dụng xác thực TOTP trên điện thoại. Mã ghép chỉ hiện
-              trong phiên này. Hãy chuẩn bị bản sao lưu của ứng dụng trước khi
-              xác nhận.
+              Chép lại và cất riêng khỏi máy. Mỗi mã chỉ dùng một lần cùng mật
+              khẩu hoặc OTP. Bộ mã cũ đã hết hiệu lực.
             </p>
-          )}
-          {key && (
-            <>
-              <p>
-                Thêm khóa sau vào ứng dụng xác thực, chọn mã theo thời gian 30
-                giây. Giữ kín khóa này.
-              </p>
-              <code className="secret">{key}</code>
-              <label>
-                Mã xác thực 6 số
-                <input
-                  required
-                  autoComplete="one-time-code"
-                  pattern="[0-9]{6}"
-                  name="code"
-                />
-              </label>
-            </>
-          )}
-          {(strong || key) && (
-            <>
-              <label>
-                Mật khẩu mới · 15–128 ký tự
-                <input
-                  name="newPassword"
-                  required
-                  type="password"
-                  minLength={15}
-                  maxLength={128}
-                  autoComplete="new-password"
-                />
-              </label>
-              <label>
-                Nhập lại mật khẩu
-                <input
-                  required
-                  name="repeat"
-                  type="password"
-                  autoComplete="new-password"
-                />
-              </label>
-              <p>Thao tác sẽ tải lại ứng dụng và đóng các phiên khác.</p>
-            </>
-          )}
-          {warning && (
-            <p className="error" role="alert">
-              {warning}
-            </p>
-          )}
-          <div className="actions">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => popup.current?.close()}
-            >
-              Hủy
+            {codes.map((code) => (
+              <code key={code}>{code}</code>
+            ))}
+            <button className="primary" onClick={() => popup.current?.close()}>
+              Tôi đã lưu mã
             </button>
-            <button disabled={busy} className="primary">
+          </section>
+        ) : (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const data = Object.fromEntries(new FormData(e.currentTarget));
+              wait(true);
+              warn("");
+              try {
+                if (
+                  (e.nativeEvent as SubmitEvent).submitter?.id === "issueCodes"
+                ) {
+                  if (!data.password) {
+                    warn("Nhập mật khẩu hiện tại để tạo mã.");
+                    return;
+                  }
+                  if (
+                    !window.confirm(
+                      "Tạo 10 mã mới và vô hiệu hóa toàn bộ mã cũ?",
+                    )
+                  )
+                    return;
+                  const result = await request("/security/codes", {
+                    password: data.password,
+                  });
+                  if (popup.current?.open) setCodes(result.codes);
+                } else if (!key && !strong) {
+                  const r = await request("/security/start", {
+                    password: data.password,
+                  });
+                  set(r.secret);
+                } else {
+                  if (data.newPassword !== data.repeat) {
+                    warn("Mật khẩu nhập lại chưa khớp.");
+                    return;
+                  }
+                  await request(
+                    strong ? "/security/password" : "/security/confirm",
+                    {
+                      password: data.password,
+                      code: data.code,
+                      newPassword: data.newPassword,
+                    },
+                  );
+                  location.reload();
+                }
+              } catch (e) {
+                warn(error(e));
+              } finally {
+                wait(false);
+              }
+            }}
+          >
+            <h3>
               {strong
-                ? "Đổi mật khẩu"
-                : key
-                  ? "Xác nhận và bật"
-                  : "Tạo khóa ghép"}
-            </button>
-          </div>
-        </form>
+                ? "Đổi mật khẩu · Đã bật xác thực hai bước"
+                : "Bật xác thực hai bước"}{" "}
+              · {name}
+            </h3>
+            <label>
+              Mật khẩu hiện tại
+              <input
+                type="password"
+                required
+                autoComplete="current-password"
+                name="password"
+              />
+            </label>
+            {strong && name === "hse" && (
+              <button
+                type="submit"
+                id="issueCodes"
+                disabled={busy}
+                formNoValidate
+              >
+                Tạo bộ mã khôi phục dùng một lần
+              </button>
+            )}
+            {!strong && !key && (
+              <p>
+                Dùng ứng dụng xác thực TOTP trên điện thoại. Mã ghép chỉ hiện
+                trong phiên này. Hãy chuẩn bị bản sao lưu của ứng dụng trước khi
+                xác nhận.
+              </p>
+            )}
+            {key && (
+              <>
+                <p>
+                  Thêm khóa sau vào ứng dụng xác thực, chọn mã theo thời gian 30
+                  giây. Giữ kín khóa này.
+                </p>
+                <code className="secret">{key}</code>
+                <label>
+                  Mã xác thực 6 số
+                  <input
+                    required
+                    autoComplete="one-time-code"
+                    pattern="[0-9]{6}"
+                    name="code"
+                  />
+                </label>
+              </>
+            )}
+            {(strong || key) && (
+              <>
+                <label>
+                  Mật khẩu mới · 15–128 ký tự
+                  <input
+                    name="newPassword"
+                    required
+                    type="password"
+                    minLength={15}
+                    maxLength={128}
+                    autoComplete="new-password"
+                  />
+                </label>
+                <label>
+                  Nhập lại mật khẩu
+                  <input
+                    required
+                    name="repeat"
+                    type="password"
+                    autoComplete="new-password"
+                  />
+                </label>
+                <p>Thao tác sẽ tải lại ứng dụng và đóng các phiên khác.</p>
+              </>
+            )}
+            {warning && (
+              <p className="error" role="alert">
+                {warning}
+              </p>
+            )}
+            <div className="actions">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => popup.current?.close()}
+              >
+                Hủy
+              </button>
+              <button disabled={busy} className="primary">
+                {strong
+                  ? "Đổi mật khẩu"
+                  : key
+                    ? "Xác nhận và bật"
+                    : "Tạo khóa ghép"}
+              </button>
+            </div>
+          </form>
+        )}
       </dialog>
     </>
   );
@@ -398,6 +443,10 @@ export function Company({
                         representative: values.representative,
                         boundary: values.boundary,
                         infrastructure: values.infrastructure,
+                        registration: values.registration,
+                        industry: values.industry,
+                        dataSystem: values.dataSystem,
+                        sinks: values.sinks,
                       },
                     });
               const org = result.org || base.split("/").at(-1);
@@ -507,13 +556,33 @@ export function Company({
                   />
                 </label>
                 <label>
-                  Hạ tầng và bể hấp thụ
+                  Hạ tầng và công nghệ
                   <input
                     name="infrastructure"
                     defaultValue={profile?.infrastructure}
                     required
                   />
                 </label>
+                {(
+                  [
+                    [
+                      "registration",
+                      "Giấy phép kinh doanh (số, ngày cấp, nơi cấp)",
+                    ],
+                    ["industry", "Ngành nghề và hoạt động sản xuất"],
+                    ["dataSystem", "Hệ thống đo đạc và quản lý dữ liệu"],
+                    ["sinks", "Bể hấp thụ khí nhà kính (nếu có)"],
+                  ] as const
+                ).map(([field, title]) => (
+                  <label key={field}>
+                    {title}
+                    <input
+                      name={field}
+                      defaultValue={profile?.[field]}
+                      maxLength={600}
+                    />
+                  </label>
+                ))}
               </div>
               <b>Nguồn cần kiểm tra hằng tháng</b>
               <div className="bar">

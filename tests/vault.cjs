@@ -7,10 +7,7 @@ const { backup, restore } = require("../desktop/vault.cjs");
 const dir = fs.mkdtempSync(resolve(".native/backup-"));
 const home = join(dir, "ledger"),
   root = resolve(process.env.QA_RUNTIME || ".native/runtime"),
-  image = join(
-    dir,
-    process.platform === "win32" ? "copy.clbackup" : "copy.dmg",
-  ),
+  image = join(dir, "copy.clbackup"),
   password = randomUUID();
 async function test() {
   await assert.rejects(start(join(dir, "missing"), home));
@@ -47,6 +44,27 @@ async function test() {
   } finally {
     await restored.close();
   }
+  // The startup recovery action must also work without a running API or a readable live database.
+  fs.renameSync(join(home, "db"), join(home, "unavailable-db"));
+  await assert.rejects(start(root, home), /Missing database/);
+  await assert.rejects(restore(home, image, "wrong password", root));
+  assert(fs.existsSync(join(home, "unavailable-db")));
+  const damaged = await restore(home, image, password, root);
+  assert(fs.existsSync(join(damaged, "unavailable-db")));
+  const recovered = await start(root, home, { checkOnly: true });
+  try {
+    assert.equal(
+      (
+        await recovered.sql("-Atc", "SELECT value FROM backup_probe")
+      ).stdout.trim(),
+      "42",
+    );
+  } finally {
+    await recovered.close();
+  }
+  console.log(
+    "PASS recovery with an unopenable ledger, retained damaged directory",
+  );
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(
     "PASS encrypted desktop backup, rejected incorrect password, retained original, restored full database",

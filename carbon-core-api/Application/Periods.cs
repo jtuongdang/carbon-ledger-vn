@@ -126,7 +126,7 @@ public static class Periods
                     display = Display(saved["snapshot"]!["report"]!.Deserialize<Report>()!) });
             }
             var input = await Load(db, period, body.products ?? []);
-            var report = Engine.Calculate(input);
+            var report = Engines.Run(Vietnam.EngineId(input), input);
             return Results.Ok(new { snapshot = new { input, report }, display = Display(report), input_hash = Hex(Digest(input)) });
         });
         api.MapPost("/periods/{period:guid}/lock", async (Guid period, RunRequest body, LedgerDb db, HttpRequest req, Objects store) =>
@@ -137,7 +137,8 @@ public static class Periods
             var input = await Load(db, period, body.products ?? []);
             var inputHash = Digest(input);
             Require(req.Headers.IfMatch.ToString().Trim('"') == Hex(inputHash), "STALE_INPUT", 412);
-            var report = Engine.Calculate(input);
+            var engine = Vietnam.EngineId(input);
+            var report = Engines.Run(engine, input);
             Require(report.blockers.Count == 0, "PREFLIGHT_FAILED");
             Require(!string.IsNullOrWhiteSpace(body.reason), "REASON_REQUIRED");
             var documents = await db.Rows($"""
@@ -145,7 +146,6 @@ public static class Periods
                 join activity_evidence a on a.document_id=d.id where a.period_id={period}
                 """);
             foreach (var file in documents) await store.Read(file);
-            var engine=Vietnam.EngineId(input);
             var snapshot = new { input, report, engine };
             var checksum = Digest(snapshot);
             var run = Guid.NewGuid();
@@ -164,10 +164,8 @@ public static class Periods
         api.MapGet("/runs/{id:guid}/replay", async (Guid id, LedgerDb db) =>
         {
             var run = await db.One($"select snapshot,encode(checksum,'hex') checksum from calculation_runs where id={id}");
-            var input = run["snapshot"]!["input"]!.Deserialize<Inventory>()!;
-            var report = Engine.Calculate(input);
-            var checksum = Hex(Digest(new { input, report, engine = Vietnam.EngineId(input) }));
-            return new { checksum, match = checksum == run.Str("checksum") };
+            var (checksum, match) = Engines.Replay(run["snapshot"]!, run.Str("checksum"));
+            return new { checksum, match };
         });
         api.MapGet("/documents/{id:guid}/usage", (Guid id, LedgerDb db) => db.Rows($"""
             select a.activity_id,e.run_id,e.id entry,l.line_key,a.locator from activity_evidence a

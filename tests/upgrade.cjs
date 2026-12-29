@@ -6,7 +6,7 @@ const { backup, restore } = require("../desktop/vault.cjs");
 const assert = require("node:assert/strict");
 const dir = fs.mkdtempSync(resolve(".native/upgrade-"));
 const home = join(dir, "ledger"),
-  image = join(dir, "archived.dmg"),
+  image = join(dir, "archived.clbackup"),
   password = randomUUID();
 const source = process.env.QA_LEDGER,
   root = process.env.QA_RUNTIME || resolve(".native/runtime");
@@ -23,7 +23,7 @@ async function run() {
   fs.cpSync(source, home, { recursive: true });
   fs.chmodSync(join(home, "db"), 0o700);
   await check();
-  await backup(home, image, password);
+  await backup(home, image, password, root);
   const content = fs.readdirSync(join(home, "files"))[0];
   fs.unlinkSync(join(home, "files", content));
   await assert.rejects(check(), /thiếu hoặc hỏng/);

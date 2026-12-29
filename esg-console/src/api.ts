@@ -42,6 +42,10 @@ export type Facility = {
     representative?: string;
     boundary?: string;
     infrastructure?: string;
+    registration?: string;
+    industry?: string;
+    dataSystem?: string;
+    sinks?: string;
   };
 };
 export type Client = {

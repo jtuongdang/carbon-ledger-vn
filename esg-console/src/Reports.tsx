@@ -325,7 +325,15 @@ export function Reports({
                 disabled={busy}
                 onClick={() =>
                   action(async () => {
-                    const result = await request(root + "/replay");
+                    const result = await request(root + "/replay").catch(
+                      (e) => {
+                        if (e.message !== "ENGINE_UNSUPPORTED") throw e;
+                      },
+                    );
+                    if (!result)
+                      return notify(
+                        "Bản này không có phép tính của kỳ đã khóa. Dùng bản ứng dụng mới hơn.",
+                      );
                     notify(
                       result.match
                         ? "Tính lại khớp checksum"

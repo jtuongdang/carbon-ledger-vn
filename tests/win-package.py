@@ -28,6 +28,8 @@ with tempfile.TemporaryDirectory(dir=".native") as d:
     assert digest(next(extracted.rglob("vc_redist.x64.exe")))==digest(Path(".native/vc_redist.x64.exe"))
     print("PASS NSIS SHA-256, Microsoft runtime and",total,"matching payload files")
     runtime=root/"resources/runtime"
+    assert (runtime/"sql/migrations/004-recovery.sql").is_file()
+    assert not (runtime/"jobs/Lib/site-packages/PIL").exists()
     for exe in [root/"CarbonLedger VN.exe",*(runtime/f for f in ["api/Carbon.exe","pg/bin/psql.exe","pg/bin/initdb.exe","pg/bin/postgres.exe","jobs/python.exe","pg/lib/btree_gist.dll"])]:
         with exe.open("rb") as f:
             assert f.read(2)==b"MZ"
@@ -45,3 +47,10 @@ row,=decode_local(Path("fixtures/generated/EVN01001.pdf").read_bytes(),"pdf")
 assert row["number"]=="EVN01001" and row["quantity"]=="1212"
 print("PASS PDFium reference fixture on macOS. Windows runtime still requires native validation.")
 
+
+from windows_reader import render_bgra
+import pypdfium2
+with pypdfium2.PdfDocument("fixtures/generated/EVN01001.pdf") as doc:
+    pixels, width, height = render_bgra(doc[0])
+    assert len(pixels) == width*height*4 and 0 < max(width, height) <= 3001
+print("PASS PDFium BGRA raster layout without Pillow")

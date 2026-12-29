@@ -21,12 +21,17 @@ type Row = {
 type Summary = {
   info: {
     expected: string[];
-    totals: Record<string, number> | null;
+    totals: Record<string, string> | null;
+    total: string | null;
     documents: number;
     exports: number;
   };
   rows: Row[];
 };
+// The server sends the sealed decimal text. Formatting the string keeps every digit;
+// the screen never adds or converts these figures itself.
+const tonnes = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 9 });
+const amount = (text: string) => tonnes.format(text as unknown as number);
 function lineLabel(key: string) {
   const [, source, gas] = key.split(".");
   if (!sourceName[source]) return key;
@@ -72,7 +77,6 @@ export function Overview({
   const totals = Object.entries(data?.info.totals || {}).filter(([k]) =>
     /^S[123]\./.test(k),
   );
-  const total = totals.reduce((sum, [, amount]) => sum + amount, 0);
   const metrics = [
     { icon: Files, name: "Chứng từ toàn cơ sở", n: data?.info.documents, i: 1 },
     { icon: Table2, name: "Hoạt động trong kỳ", n: sum("records"), i: 2 },
@@ -196,15 +200,10 @@ export function Overview({
           <article>
             <div className="ov-title sum-title">
               <span>Phát thải đã khóa · tCO₂e</span>
-              {totals.length > 0 && (
+              {data.info.total !== null && (
                 <strong>
                   <span>Tổng cộng</span>
-                  <span>
-                    {total.toLocaleString("vi-VN", {
-                      maximumFractionDigits: 9,
-                    })}{" "}
-                    tCO₂e
-                  </span>
+                  <span>{amount(data.info.total)} tCO₂e</span>
                 </strong>
               )}
             </div>
@@ -216,12 +215,10 @@ export function Overview({
                     aria-label={lineLabel(key)}
                     data-scope={key.slice(0, 2)}
                     min={0}
-                    max={Math.max(...totals.map((x) => x[1]), 0.000001)}
-                    value={v}
+                    max={Math.max(...totals.map((x) => Number(x[1])), 0.000001)}
+                    value={Number(v)}
                   />
-                  <b>
-                    {v.toLocaleString("vi-VN", { maximumFractionDigits: 9 })}
-                  </b>
+                  <b>{amount(v)}</b>
                 </div>
               ))
             ) : (

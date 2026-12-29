@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
 public static class Companies
 {
-    public record Profile(int Year,string[] Expected,int? GridYear,string? GridReason,string Boundary,string Address,string Representative,string Infrastructure,decimal? FreightFactor=null,string? FreightBasis=null);
+    public record Profile(int Year,string[] Expected,int? GridYear,string? GridReason,string Boundary,string Address,string Representative,string Infrastructure,decimal? FreightFactor=null,string? FreightBasis=null,string? Registration=null,string? Industry=null,string? DataSystem=null,string? Sinks=null);
     record NewSite(string Code,string Facility,Profile Profile);
     record Company(string CompanyName,string Tax,string Facility,string Operator,string Password,Profile Profile);
     static string Text(string? s,int max=300)
@@ -22,7 +22,8 @@ public static class Companies
         var freight=expected.Contains("FREIGHT");
         if(freight)Require(p.FreightFactor is >0 and <10000 && decimal.Round(p.FreightFactor.Value,12)==p.FreightFactor && p.FreightBasis?.Trim().Length>=10,"FREIGHT_REQUIRED");
         var freightDate=DateTime.UtcNow.ToString("yyyy-MM-dd");
-        var profile=Json(new {mode="BUSINESS",edition=Vietnam.Edition,gwp="AR5",expected,tax,freightDate=freight?freightDate:null,freightFactor=freight?p.FreightFactor:null,freightBasis=freight?Text(p.FreightBasis):null,
+        static string? Detail(string? value) => string.IsNullOrWhiteSpace(value) ? null : Text(value,600);
+        var profile=Json(new {registration=Detail(p.Registration),industry=Detail(p.Industry),dataSystem=Detail(p.DataSystem),sinks=Detail(p.Sinks),mode="BUSINESS",edition=Vietnam.Edition,gwp="AR5",expected,tax,freightDate=freight?freightDate:null,freightFactor=freight?p.FreightFactor:null,freightBasis=freight?Text(p.FreightBasis):null,
             gridYear=grid?p.GridYear:null,gridReason=grid&&p.GridYear!=p.Year?Text(p.GridReason):null,
             address=Text(p.Address),representative=Text(p.Representative),boundary=Text(p.Boundary,600),infrastructure=Text(p.Infrastructure,600)});
         if((await db.Rows($"select id from emission_factors where edition={Vietnam.Edition} limit 1")).Count==0){

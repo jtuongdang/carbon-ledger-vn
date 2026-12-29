@@ -11,8 +11,9 @@ type Run = {
     detail: { Year: number; Owner: string; Reduction: number; limit: number };
   };
 };
-const fmt = (v: number) =>
-  v.toLocaleString("vi-VN", { maximumFractionDigits: 6 });
+const tonnes = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 6 });
+// Decimal text is formatted as written, without a floating point step.
+const fmt = (v: number | string) => tonnes.format(v as number);
 export function Trends({
   base,
   site,
@@ -89,7 +90,7 @@ export function Trends({
                       <td>{r.year}</td>
                       <td className="wrap">{r.sources.join(", ")}</td>
                       <td className="num">
-                        {fmt(+r.total)}
+                        {fmt(r.total)}
                         <br />
                         <meter value={+r.total} max={max} />
                       </td>

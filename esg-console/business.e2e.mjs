@@ -74,6 +74,10 @@ export async function commercialUI(password, secret) {
       boundary: "Factory A",
       representative: "QA HSE",
       infrastructure: "Warehouse A",
+      registration: "GP QA UI",
+      industry: "Chế tạo máy",
+      dataSystem: "Đồng hồ điện tử",
+      sinks: "Không có",
       year: "2026",
     };
     const modal = h.locator("dialog[open]");
@@ -132,6 +136,18 @@ export async function commercialUI(password, secret) {
     await h.getByText(/11 lỗi chặn/).waitFor();
     assert.ok(await button(h, "Khóa kỳ").isDisabled());
     await layout(h, "reports");
+    // Bản in phải đủ mọi dòng lỗi chặn, không cắt theo vùng cuộn.
+    await h.emulateMedia({ media: "print" });
+    assert.deepEqual(
+      await h
+        .locator(".card section")
+        .evaluateAll(
+          (all) =>
+            all.filter((el) => el.scrollHeight > el.clientHeight + 1).length,
+        ),
+      0,
+    );
+    await h.emulateMedia({ media: "screen" });
     assert.deepEqual(errors, []);
     console.log(
       "PASS business desktop: MFA challenge and setup, catalog, new business, XML, read-only approval, missing-month block",

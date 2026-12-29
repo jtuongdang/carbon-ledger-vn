@@ -28,7 +28,10 @@ public static class Operations
         });
         api.MapGet("/periods/{period:guid}/overview", async (Guid period,LedgerDb db)=>{
             var info=await db.One($"""
-                select p.profile->'expected' expected,r.totals,r.locked_at,
+                select p.profile->'expected' expected,r.locked_at,
+                  -- Decimal text of the sealed figures: a JSON number would become floating point in the browser.
+                  (select jsonb_object_agg(key,value) from jsonb_each_text(r.totals)) totals,
+                  r.snapshot->'report'->>'total' total,
                   (select count(*) from evidence_documents e where e.facility_id=p.facility_id) documents,
                   (select count(*) from report_exports x where x.run_id=r.id) exports
                 from reporting_periods p left join calculation_runs r on r.period_id=p.id where p.id={period}

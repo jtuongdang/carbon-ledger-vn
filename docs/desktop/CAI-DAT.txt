@@ -1,14 +1,19 @@
-CarbonLedger VN Desktop 1.3.1
+CarbonLedger VN Desktop 1.4.0
 Mac Apple Silicon • macOS 15 trở lên
 
 1. Kéo CarbonLedger VN.app vào Applications. Mở từ Applications. Có thể tháo ảnh đĩa sau khi chép. Không cần Docker Desktop, tài khoản đám mây, .NET, Python hoặc PostgreSQL cài riêng.
 2. Bản này được ký cục bộ và chưa được Apple công chứng. Nếu macOS chặn, không tắt Gatekeeper. Hãy yêu cầu bản ký Developer ID từ nhà phát hành trước khi phân phối ngoài đơn vị.
 3. Máy mới bắt đầu với sổ trống. Đặt hai mật khẩu riêng cho hse và auditor, mỗi mật khẩu 15–128 ký tự. Người quản lý hse mở Bảo mật, tạo khóa ghép với ứng dụng TOTP và đổi mật khẩu. Lưu bản dự phòng khóa xác thực ở nơi an toàn.
 4. Mở Quản trị → Doanh nghiệp mới. Khai thông tin cơ sở, kỳ kiểm kê và tài khoản nhập liệu. Người nhập liệu cũng cần bật xác thực hai bước. Đối chiếu số hóa đơn, ngày, đơn vị và số lượng với bản gốc trước khi duyệt. Xem hệ số bằng ⌘5. Số liệu thay thế cần được rà soát trước khi sử dụng.
-5. Chọn Quản trị → Kiểm tra kho dữ liệu để đối chiếu các tệp trước khi chuyển máy. Quản trị → Sao lưu mã hóa tạo ảnh đĩa có mật khẩu riêng. Hãy lưu cả mật khẩu và tệp sao lưu ở nơi an toàn, tách biệt. Quản trị → Phục hồi bản sao chỉ dùng cho bản do chính bạn tạo và tin cậy. Có thể phục hồi ngay từ màn hình thiết lập trên máy mới. Bản trước phục hồi được giữ trong thư mục dữ liệu.
+5. Chọn Quản trị → Kiểm tra kho dữ liệu để đối chiếu các tệp trước khi chuyển máy. Quản trị → Sao lưu mã hóa tạo tệp .clbackup có mật khẩu riêng. Hãy lưu cả mật khẩu và tệp sao lưu ở nơi an toàn, tách biệt. Quản trị → Phục hồi bản sao chỉ dùng cho bản do chính bạn tạo và tin cậy. Có thể phục hồi ngay từ màn hình thiết lập trên máy mới. Bản trước phục hồi được giữ trong thư mục dữ liệu.
 6. Dữ liệu nằm tại ~/Library/Application Support/CarbonLedger VN Desktop/ledger. Không xóa hay sửa tệp khóa. Bật FileVault và bảo vệ tài khoản macOS. Dùng ⌘Q để đóng trước khi di chuyển máy. Tệp báo cáo đã xuất cần được bảo vệ riêng.
 
 Bản này chạy trên một máy. Các hồ sơ đã chuyển từ Docker là bản sao tại thời điểm chuyển. Các lần sửa sau đó ở hai bản độc lập với nhau. Tài khoản đã chuyển dùng mật khẩu hiện có. Không dùng dữ liệu thử để lập báo cáo chính thức.
 
 7. Quản lý cho phép thêm cơ sở, thiết bị và nhân viên nhập liệu. Xem kế hoạch tại Xu hướng. Vận tải thuê ngoài cần hệ số có nguồn do doanh nghiệp cung cấp. Bảng cường độ sản phẩm dùng để đối chiếu nội bộ, chưa phải tờ khai CBAM.
 8. Trong Trợ giúp, chọn Giấy phép và kích hoạt để sao chép mã cài đặt hoặc nhập tệp .clvn. Để kiểm tra bộ cài mới, giữ tệp .clupdate cạnh bộ cài rồi chọn Xác minh bản cập nhật. Ứng dụng không tự cài hay gửi dữ liệu ra ngoài.
+
+Trước khi nâng cấp, hãy sao lưu bằng bản cũ. Sổ đã nâng lên mốc 4 không mở bằng bản cũ. Bản sao phải được phục hồi trên cùng hệ điều hành. Mac vẫn đọc được bản .dmg cũ. Khi sổ không mở, chọn Phục hồi từ bản sao và nhập mật khẩu sao lưu. Không dùng tệp của người lạ.
+Sau khi sao lưu thành công, ứng dụng dùng kho khóa hệ điều hành nếu khả dụng. Đừng chuyển riêng thư mục sổ sang máy khác. Giữ bản sao và mật khẩu ở hai nơi an toàn.
+Sau khi bật OTP cho hse, mở Bảo mật, nhập mật khẩu và tạo 10 mã khôi phục. Mỗi mã dùng một lần. Mất thiết bị cần mật khẩu và một mã. Quên mật khẩu cần OTP và một mã. Tạo mã mới vô hiệu hóa bộ cũ trên sổ hiện tại. Sau khi phục hồi sổ cũ, tạo lại mã để tránh dùng lại bộ mã cũ.
+Phiên tự khóa khi khóa màn hình, ngủ máy hoặc sau 15 phút máy không có thao tác. Phím tắt ⌘⇧L. Lưu dữ liệu trước khi rời máy.

@@ -131,6 +131,11 @@ function Login() {
     [busy, wait] = useState(false),
     [error, setError] = useState("");
   const [challenge, otp] = useState(false);
+  const [mode, setMode] = useState<"login" | "device" | "password">("login");
+  const [pair, setPair] = useState<{ ticket: string; secret: string } | null>(
+    null,
+  );
+  const recovery = mode !== "login";
   const remembered = localStorage.getItem("carbon.account") || "";
   return (
     <div className="login scenery">
@@ -141,11 +146,30 @@ function Login() {
           wait(true);
           try {
             const name = String(form.get("name")).trim();
-            await request("/login", {
+            if (
+              mode === "password" &&
+              form.get("password") !== form.get("repeat")
+            ) {
+              setError("Mật khẩu nhập lại chưa khớp.");
+              wait(false);
+              return;
+            }
+            const result = await request("/login", {
               name,
               password: form.get("password"),
               code: form.get("code"),
+              recovery: recovery
+                ? String(form.get("recovery")).trim().toUpperCase()
+                : null,
+              ticket: pair?.ticket,
+              resetPassword: mode === "password",
             });
+            if (result?.ticket) {
+              setPair(result);
+              wait(false);
+              setError("");
+              return;
+            }
             if (form.has("remember"))
               localStorage.setItem("carbon.account", name);
             else localStorage.removeItem("carbon.account");
@@ -164,26 +188,35 @@ function Login() {
               );
               return;
             }
+            if (e instanceof Error && e.message === "SETUP_EXPIRED") {
+              setPair(null);
+              setError("Mã ghép đã hết hạn. Hãy bắt đầu lại.");
+              return;
+            }
             if (e instanceof Error && e.message === "TOO_MANY_ATTEMPTS") {
               setError("Đã vượt giới hạn. Thử lại sau 2 phút.");
               return;
             }
             setError(
               e instanceof Error && e.message === "INVALID_LOGIN"
-                ? "Kiểm tra tài khoản và mật khẩu."
+                ? recovery
+                  ? "Kiểm tra tài khoản HSE, mã khôi phục và thông tin đã nhập."
+                  : "Kiểm tra tài khoản và mật khẩu."
                 : "Không kết nối được dịch vụ đăng nhập.",
             );
           }
         }}
       >
         <Brand />
-        <h1>Đăng nhập hệ thống</h1>
+        <h1>{recovery ? "Khôi phục tài khoản HSE" : "Đăng nhập hệ thống"}</h1>
         <label htmlFor="name">Tài khoản</label>
         <div className="credential">
           <UserRound size={17} />
           <input
             autoFocus={!remembered}
-            defaultValue={remembered}
+            key={mode}
+            defaultValue={recovery ? "hse" : remembered}
+            readOnly={recovery}
             id="name"
             name="name"
             required
@@ -191,16 +224,23 @@ function Login() {
             placeholder="Nhập tên tài khoản"
           />
         </div>
-        <label htmlFor="password">Mật khẩu</label>
+        <label htmlFor="password">
+          {mode === "password" ? "Mật khẩu mới (15–128 ký tự)" : "Mật khẩu"}
+        </label>
         <div className="credential">
           <KeyRound size={17} />
           <input
+            key={mode}
             id="password"
+            minLength={mode === "password" ? 15 : undefined}
+            maxLength={128}
             autoFocus={!!remembered}
             type={shown ? "text" : "password"}
             name="password"
             required
-            autoComplete="current-password"
+            autoComplete={
+              mode === "password" ? "new-password" : "current-password"
+            }
             placeholder="Nhập mật khẩu"
           />
           <button
@@ -211,7 +251,43 @@ function Login() {
             {shown ? <EyeOff size={18} /> : <Eye size={18} />}
           </button>
         </div>
-        {challenge && (
+        {mode === "password" && (
+          <>
+            <label htmlFor="repeat">Nhập lại mật khẩu mới</label>
+            <div className="credential">
+              <input
+                type="password"
+                name="repeat"
+                id="repeat"
+                required
+                autoComplete="new-password"
+              />
+            </div>
+          </>
+        )}
+        {recovery && (
+          <>
+            <label htmlFor="recovery">Mã khôi phục dùng một lần</label>
+            <div className="credential">
+              <input
+                id="recovery"
+                type="password"
+                name="recovery"
+                pattern="[0-9a-fA-F]{24}"
+                required
+                readOnly={!!pair}
+                autoComplete="off"
+              />
+            </div>
+            {pair && (
+              <p>
+                Thêm khóa này vào ứng dụng xác thực mới trong 5 phút.
+                <code className="secret">{pair.secret}</code>
+              </p>
+            )}
+          </>
+        )}
+        {((challenge && !recovery) || mode === "password" || pair) && (
           <>
             <label htmlFor="otp">Mã xác thực</label>
             <div className="credential">
@@ -237,8 +313,41 @@ function Login() {
         </label>
         {error && <p role="alert">{error}</p>}
         <button className="primary" type="submit" disabled={busy}>
-          {busy ? "Đang kết nối…" : "Đăng nhập"} <ChevronRight size={17} />
+          {busy
+            ? "Đang kết nối…"
+            : mode === "password"
+              ? "Đặt lại mật khẩu"
+              : mode === "device"
+                ? pair
+                  ? "Xác nhận thiết bị mới"
+                  : "Ghép thiết bị mới"
+                : "Đăng nhập"}{" "}
+          <ChevronRight size={17} />
         </button>
+        <div className="login-recovery">
+          {(["device", "password", "login"] as const)
+            .filter((v) => (recovery ? v === "login" : v !== "login"))
+            .map((v) => (
+              <button
+                type="button"
+                key={v}
+                disabled={busy}
+                onClick={() => {
+                  setMode(v);
+                  setPair(null);
+                  otp(false);
+                  setError("");
+                  show(false);
+                }}
+              >
+                {v === "device"
+                  ? "Mất thiết bị OTP"
+                  : v === "password"
+                    ? "Quên mật khẩu HSE"
+                    : "Quay lại đăng nhập"}
+              </button>
+            ))}
+        </div>
       </form>
     </div>
   );

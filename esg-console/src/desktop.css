@@ -616,3 +616,53 @@ dialog select {
   font-size: 15px;
   color: #0a4d88;
 }
+
+.credential:focus-within {
+  border-color: #146ec4;
+  box-shadow: 0 0 0 1px #146ec4;
+}
+@media print {
+  /* Vùng cuộn phải in đủ mọi dòng, không cắt theo chiều cao màn hình. */
+  .card section,
+  .panel {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+}
+
+.login form {
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+}
+.login-recovery {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 12px;
+}
+.login-recovery button {
+  background: transparent;
+  border: 0;
+  color: #195799;
+  padding: 5px 2px;
+  font-size: 13px;
+}
+.login-recovery button:hover {
+  text-decoration: underline;
+}
+.recovery-list {
+  max-width: 410px;
+  padding: 22px;
+}
+.recovery-list code,
+.login .secret {
+  display: block;
+  user-select: text;
+  color: #163856;
+  font: 15px/1.75 monospace;
+  overflow-wrap: anywhere;
+}
+.recovery-list button {
+  margin-top: 14px;
+}

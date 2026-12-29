@@ -78,53 +78,112 @@ def monthly(report):
         yield [month, *amounts, sum(amounts)]
 
 
-def sections(source, report):
+MISSING = "Chưa khai báo · cơ sở bổ sung trước khi nộp"
+
+
+def notes(report):
+    """Warning codes of a sealed run, as sentences a reader of the report understands."""
+    texts = []
+    for code in report["warnings"]:
+        head, _, rest = code.partition(" ")
+        if head == "GRID_PROXY":
+            texts.append("Hệ số điện lưới lấy của năm khác năm kiểm kê")
+        elif head == "ESTIMATED":
+            texts.append("Số liệu ước tính tại hóa đơn " + rest)
+        elif head.startswith("SPIKE_"):
+            texts.append(
+                "Lượng " + head[6:] + " tháng " + rest + " hơn 2,5 lần trung bình ba tháng trước"
+            )
+        elif head == "UNCERTAINTY_UNKNOWN":
+            texts.append("Chưa đánh giá độ không chắc chắn của số liệu hoạt động")
+        else:
+            texts.append(code)
+    return texts
+
+
+def used_quantities(source, report):
+    """Quantity inside the period per source and unit, taken once per activity segment."""
+    rows = {r["id"]: r for r in source["rows"]}
+    segments = {
+        (e["activity"], e["start"], e["end"]): Decimal(str(e["quantity"]))
+        for e in report["entries"]
+    }
+    totals = {}
+    with localcontext() as ctx:
+        ctx.prec = 46
+        for (activity, _, _), quantity in segments.items():
+            key = (rows[activity]["category"], rows[activity]["unit"])
+            totals[key] = totals.get(key, Decimal(0)) + quantity
+        return "; ".join(
+            f"{category}: {format(total.normalize(), 'f')} {unit}"
+            for (category, unit), total in sorted(totals.items())
+        )
+
+
+def sections(source, report, *, spreadsheet=False):
+    """Headings and numbering follow Mẫu số 06, Phụ lục II, Nghị định 06/2022/NĐ-CP."""
     p = source["profile"]
     factors = sorted({e["factor"]["source_citation"] for e in report["entries"]})
+    found = sorted({r["category"] for r in source["rows"]})
+    expected = sorted(p.get("expected") or [])
+    missing = sorted(set(expected) - set(found))
+    remarks = notes(report)
+    warnings_text = ("Xem trang Cảnh báo (" + str(len(remarks)) + " dòng)" if spreadsheet and remarks
+                     else "; ".join(remarks))
     return [
         (
-            "I. Thông tin cơ sở",
+            "I. Thông tin của cơ sở phải thực hiện kiểm kê khí nhà kính",
             [
+                ("1. Tên cơ sở", source["facility"]),
                 ("Tổ chức", source["organization"]),
-                ("Cơ sở", source["facility"]),
-                ("Lĩnh vực", source["sector"]),
-                ("Mã số thuế", p.get("tax", "Dữ liệu thử")),
-                ("Địa chỉ", p.get("address", "Chưa khai báo")),
-                ("Đại diện", p.get("representative", "Chưa khai báo")),
+                ("Địa chỉ", p.get("address") or MISSING),
+                ("Mã số thuế", p.get("tax") or ("Dữ liệu thử" if p.get("mode") == "TEST_ONLY" else MISSING)),
+                ("Giấy phép kinh doanh (số, ngày cấp, nơi cấp)", p.get("registration") or MISSING),
+                ("2. Người đại diện theo pháp luật", p.get("representative") or MISSING),
+                ("3. Lĩnh vực hoạt động sản xuất, kinh doanh", p.get("industry") or source["sector"]),
             ],
         ),
         (
-            "II. Hoạt động và ranh giới kiểm kê",
+            "II. Thông tin về hoạt động sản xuất kinh doanh và số liệu hoạt động của cơ sở",
             [
                 ("Kỳ kiểm kê", source["start"] + " đến trước " + source["end"]),
-                ("Ranh giới", p.get("boundary", source["facility"] + " · dữ liệu hoạt động đã xác nhận")),
+                ("1. Ranh giới và phạm vi hoạt động", p.get("boundary") or MISSING),
+                ("2. Cơ sở hạ tầng, công nghệ và hoạt động", p.get("infrastructure") or MISSING),
+                ("3. Nguồn phát thải", ", ".join(found)),
+                ("Bể hấp thụ khí nhà kính", p.get("sinks") or "Phần mềm không tính hấp thụ · cơ sở mô tả nếu có"),
                 (
-                    "Nguồn đã kê khai",
-                    ", ".join(sorted({r["category"] for r in source["rows"]})),
+                    "4. Hệ thống thông tin, dữ liệu",
+                    "Chứng từ lưu mã hóa trong CarbonLedger VN; từng dòng được người phụ trách xác nhận; "
+                    "kỳ khóa kèm mã SHA-256. Hệ thống đo đạc và dữ liệu riêng của cơ sở: " + (p.get("dataSystem") or MISSING.lower()),
                 ),
-                ("Hạ tầng và bể hấp thụ", p.get("infrastructure", "Cần người phụ trách xác nhận")),
-                ("Giới hạn", inventory_label(source)),
-                ("Căn cứ hệ số", " / ".join(factors)),
-                ("Bộ hệ số", p.get("edition", "Xem từng bút toán")),
-                ("Vận tải thuê ngoài", p.get("freightBasis") or "Không áp dụng"),
-                ("Căn cứ thay thế điện lưới", p.get("gridReason") or "Không áp dụng"),
+                ("Nguyên nhân hạn chế trong kiểm kê", warnings_text or "Chưa ghi nhận"),
+                ("Trạng thái hồ sơ", inventory_label(source)),
             ],
         ),
         (
-            "III. Kết quả kiểm kê khí nhà kính",
+            "III. Kết quả thực hiện kiểm kê phát thải khí nhà kính",
             [
                 (
-                    "Phương pháp",
-                    "Dữ liệu chứng từ × hệ số theo thời gian · "
-                    + source["profile"]["gwp"],
+                    "1. Phương pháp kiểm kê",
+                    "Số liệu hoạt động từ chứng từ × hệ số phát thải theo thời gian hiệu lực · GWP "
+                    + p["gwp"],
                 ),
-                (
-                    "Chất lượng và độ không chắc chắn",
-                    ", ".join(report["warnings"]) or "Xem sổ chi tiết",
-                ),
+                ("Căn cứ hệ số", " / ".join(factors)),
+                ("Bộ hệ số", p.get("edition") or "Xem từng bút toán"),
+                ("Vận tải thuê ngoài", p.get("freightBasis") or "Không áp dụng"),
+                ("Căn cứ thay thế điện lưới", p.get("gridReason") or "Không áp dụng"),
+                ("2. Số liệu hoạt động trong kỳ", used_quantities(source, report)),
+                ("3. Kết quả kiểm kê", "Đơn vị: tấn CO₂ tương đương"),
                 *[("Phạm vi " + str(s) + " (tCO₂e)", sum(Decimal(str(e["tco2e"])) for e in report["entries"] if e["scope"] == s)) for s in sorted({e["scope"] for e in report["entries"]})],
                 *[(k, Decimal(str(v))) for k, v in report["totals"].items()],
                 ("Tổng đã tính (tCO₂e)", Decimal(str(report["total"]))),
+                (
+                    "4. Độ tin cậy, tính đầy đủ",
+                    "Nguồn cần theo dõi: " + (", ".join(expected) or "chưa khai báo")
+                    + ". Nguồn chưa có số liệu: " + (", ".join(missing) or "không có")
+                    + ". Chưa được thẩm định độc lập.",
+                ),
+                ("Độ không chắc chắn", warnings_text or "Xem sổ chi tiết"),
             ],
         ),
     ]
@@ -150,7 +209,16 @@ def word(payload):
     )
     text.bold = True
     text.font.color.rgb = RGBColor.from_string("096853")
-    doc.add_heading("Kết quả kiểm kê khí nhà kính năm " + source["start"][:4], 0)
+    for line in (
+        source["facility"].upper(),
+        "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM",
+        "Độc lập - Tự do - Hạnh phúc",
+    ):
+        paragraph = doc.add_paragraph()
+        paragraph.alignment = 1
+        paragraph.add_run(line).bold = True
+    doc.add_heading("BÁO CÁO", 0).alignment = 1
+    doc.add_heading("Kết quả kiểm kê khí nhà kính cho năm " + source["start"][:4], 1).alignment = 1
     for heading, rows in sections(source, report):
         doc.add_heading(heading, level=2)
         table = doc.add_table(rows=0, cols=2)
@@ -159,9 +227,10 @@ def word(payload):
             a, b = table.add_row().cells
             a.text = label
             b.text = str(value)
-    doc.add_paragraph(
-        "ĐẠI DIỆN CƠ SỞ                                      (Ký, ghi rõ họ tên)"
-    )
+    for line, bold in (("ĐẠI DIỆN CỦA CƠ SỞ", True), ("(Ký, ghi rõ họ tên, đóng dấu)", False)):
+        paragraph = doc.add_paragraph()
+        paragraph.alignment = 2
+        paragraph.add_run(line).bold = bold
     doc.add_page_break()
     doc.add_heading("Phụ lục số liệu hoạt động", 1)
     table = doc.add_table(rows=0, cols=4)
@@ -299,7 +368,7 @@ def excel(payload, cbam=False):
                 "Tuyến",
                 "Sản lượng (t)",
                 "Tỷ lệ",
-                "Trực tiếp (tCO₂e)",
+                "Trực tiếp mọi khí (tCO₂e)",
                 "Tiền chất (t)",
                 "SEE đầu vào",
                 "SEE (tCO₂e/t)",
@@ -345,19 +414,25 @@ def excel(payload, cbam=False):
             [
                 [inventory_label(source), "Bảng trao đổi · chỉ phát thải trực tiếp và tiền chất"],
                 ["Phân bổ tham khảo", "Phạm vi 2 theo tỷ lệ sản phẩm. Không cộng Scope 3. Cần xác minh tuyến công nghệ và ranh giới trước khi sử dụng."],
+                ["Không phải báo cáo CBAM", "Bảng đối chiếu nội bộ. Báo cáo phát thải của người vận hành phải theo Phụ lục IV Quy định thực hiện (EU) 2025/2547; dùng mẫu của Ủy ban châu Âu."],
+                ["Khí trong phần trực tiếp", "Gồm mọi khí Phạm vi 1 (CO₂, CH₄, N₂O, môi chất lạnh). CBAM chỉ tính CO₂ với sắt thép, xi măng, hydro; thêm PFC với nhôm và N₂O với một số phân bón."],
+                ["Phát thải gián tiếp", "CBAM không tính gián tiếp cho hàng thuộc Phụ lục II Quy định (EU) 2023/956, gồm sắt thép, nhôm và hydro."],
                 ["Lần khóa", payload["run"]],
                 ["Checksum", payload["checksum"]],
             ],
         )
     else:
         summary = [["Mẫu 06 · DỰ THẢO", inventory_label(source)]]
-        for heading, lines in sections(source, report):
+        for heading, lines in sections(source, report, spreadsheet=True):
             summary.append([heading, ""])
             summary.extend(lines)
         summary.extend(
             [["Lần khóa", payload["run"]], ["Checksum", payload["checksum"]]]
         )
         sheet("Mẫu 06", summary)
+        if report["warnings"]:
+            sheet("Cảnh báo", [["STT", "Nội dung cần kiểm tra"],
+                  *[[i, text] for i, text in enumerate(notes(report), 1)]])
         sheet("Hoạt động", activities(source))
         sheet("Bút toán", entries(report))
         sheet("Theo tháng",monthly(report))

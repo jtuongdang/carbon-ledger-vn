@@ -13,7 +13,7 @@ public static class Identity
     static readonly PasswordHasher<string> Hasher = new(Microsoft.Extensions.Options.Options.Create(
         new PasswordHasherOptions { IterationCount=220000 }));
     static readonly MemoryCache Cache = new(new MemoryCacheOptions{SizeLimit=5000});
-    record Credentials(string Name,string Password,string? Code);
+    record Credentials(string Name,string Password,string? Code,string? Recovery=null,string? Ticket=null,bool ResetPassword=false);
     record Setup(string Password,string? Code,string? NewPassword);
     public static Guid User(HttpContext ctx) => Guid.TryParse(ctx.User.FindFirstValue(ClaimTypes.NameIdentifier),out var id)
         ? id : throw new Failure(401,"LOGIN_REQUIRED");
@@ -106,10 +106,42 @@ public static class Identity
             Require(attempts.Count==0 || attempts[0]<=8,"TOO_MANY_ATTEMPTS",429);
             await using var tx=await db.Database.BeginTransactionAsync();
             var user=(await db.Rows($"select * from local_users where login={name} and not disabled for update")).FirstOrDefault();
-            Require(Matches(user,body.Password),"INVALID_LOGIN",401);
+            var recovering=!string.IsNullOrEmpty(body.Recovery);
+            Require(user!=null && ((recovering && body.ResetPassword) || Matches(user,body.Password)),"INVALID_LOGIN",401);
             var id=user!.Id();
             bool strong=user!["otp"]!=null;
-            if(strong){
+            if(recovering){
+                Require(id==Owner && strong && body.Recovery!.Length==24,"INVALID_LOGIN",401);
+                var digest=Hash(body.Recovery!.ToUpperInvariant());
+                Require((await db.Rows($"select subject from recovery_codes where subject={id} and digest={digest}")).Count==1,"INVALID_LOGIN",401);
+                string audit;
+                if(body.ResetPassword){
+                    // Losing a password still requires the paired device and a recovery code.
+                    var step=Check(Unwrap(user.Str("otp"),id),body.Code);
+                    var password=Password(name,body.Password);
+                    Require(await db.Exec($"update local_users set password_hash={password},last_step={step} where id={id} and last_step<{step}")==1,"INVALID_OTP",401);
+                    audit="password_recovered";
+                }else{
+                    // Keep the original device valid until its replacement has been verified.
+                    if(body.Ticket==null){
+                        ctx.Response.Headers.CacheControl="no-store";
+                        var ticket=Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
+                        var key=RandomNumberGenerator.GetBytes(20);
+                        Cache.Set("pair:"+ticket+Convert.ToHexString(digest),key,new MemoryCacheEntryOptions().SetAbsoluteExpiration(TimeSpan.FromMinutes(5)).SetSize(1));
+                        return Results.Ok(new { ticket, secret=Base32Encoding.ToString(key) });
+                    }
+                    Require(body.Ticket.Length==48,"INVALID_LOGIN",401);
+                    var pending="pair:"+body.Ticket+Convert.ToHexString(digest);
+                    var key2=Cache.Get<byte[]>(pending)??throw new Failure(410,"SETUP_EXPIRED");
+                    var step=Check(key2,body.Code);
+                    await db.Exec($"update local_users set otp={Wrap(key2,id)},last_step={step} where id={id}");
+                    Cache.Remove(pending);
+                    audit="device_replaced";
+                }
+                await db.Exec($"delete from recovery_codes where subject={id} and digest={digest}");
+                await db.Exec($"delete from local_sessions where subject={id}");
+                await db.Exec($"insert into security_events(subject,event) values({id},{audit})");
+            }else if(strong){
                 Require(!string.IsNullOrEmpty(body.Code),"MFA_REQUIRED",401);
                 var step=Check(Unwrap(user.Str("otp"),id),body.Code);
                 Require(await db.Exec($"update local_users set last_step={step} where id={id} and last_step<{step}")==1,"INVALID_OTP",401);
@@ -131,6 +163,17 @@ public static class Identity
             await using var tx=await db.Database.BeginTransactionAsync();
             var account=await db.One($"select * from local_users where id={user} for update");
             Require(Matches(account,body.Password),"BAD_PASSWORD",403);
+            if(action=="codes"){
+                Require(user==Owner && Strong(ctx) && account["otp"]!=null,"MFA_REQUIRED",403);
+                var codes=Enumerable.Range(0,10).Select(_=>Convert.ToHexString(RandomNumberGenerator.GetBytes(12))).ToArray();
+                await db.Exec($"delete from recovery_codes where subject={user}");
+                foreach(var code in codes)
+                    await db.Exec($"insert into recovery_codes(subject,digest) values({user},{Hash(code)})");
+                await db.Exec($"insert into security_events(subject,event) values({user},'codes_issued')");
+                await tx.CommitAsync();
+                ctx.Response.Headers.CacheControl="no-store";
+                return Results.Ok(new { codes });
+            }
             if(action=="password"){
                 Require(Strong(ctx),"MFA_REQUIRED",403);
                 Require(body.NewPassword!=body.Password,"PASSWORD_UNCHANGED");

@@ -61,16 +61,19 @@ export function Viewer({
         pdf.GlobalWorkerOptions.workerSrc = (
           await import("pdfjs-dist/build/pdf.worker.min.mjs?url")
         ).default;
-        const doc = await pdf.getDocument({ data: await res.arrayBuffer() })
-          .promise;
-        const p = await doc.getPage(locator.page || 1),
-          canvas = document.createElement("canvas");
-        const viewport = p.getViewport({ scale: 1.7, rotation: 0 });
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
-        await p.render({ canvas, viewport }).promise;
-        if (active) setSrc(canvas.toDataURL());
-        await doc.destroy();
+        const loading = pdf.getDocument({ data: await res.arrayBuffer() });
+        try {
+          const doc = await loading.promise;
+          const p = await doc.getPage(locator.page || 1),
+            canvas = document.createElement("canvas");
+          const viewport = p.getViewport({ scale: 1.7, rotation: 0 });
+          canvas.width = viewport.width;
+          canvas.height = viewport.height;
+          await p.render({ canvas, viewport }).promise;
+          if (active) setSrc(canvas.toDataURL());
+        } finally {
+          await loading.destroy();
+        }
       } else if (type === "IMAGE") {
         object = URL.createObjectURL(await res.blob());
         if (active) setSrc(object);

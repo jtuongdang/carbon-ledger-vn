@@ -6,6 +6,8 @@ const { promisify } = require("node:util");
 const { createInterface } = require("node:readline");
 const { once } = require("node:events");
 const { setTimeout: delay } = require("node:timers/promises");
+const keyStore = require("./keys.cjs");
+const schema = require("./schema.cjs");
 const execute = promisify(execFile);
 const windows = process.platform === "win32";
 async function loopbackPort() {
@@ -43,6 +45,45 @@ async function start(root, home, options = {}) {
   }
   return openRuntime(root, home, options);
 }
+// Every table and sequence is read in full; an index with no pages has lost its file.
+const databaseCheck = `DO $$
+DECLARE item record; broken boolean;
+BEGIN
+  SET LOCAL enable_indexscan = off;
+  SET LOCAL enable_indexonlyscan = off;
+  SET LOCAL enable_bitmapscan = off;
+  -- A truncated heap can look like a valid empty table. Recheck composite
+  -- references on the heap itself, including nullable MATCH SIMPLE keys.
+  FOR item IN
+    SELECT k.conrelid::regclass AS child, k.confrelid::regclass AS parent,
+      string_agg(format('a.%I IS NOT NULL', a.attname),' AND ') AS present,
+      string_agg(format('a.%I = b.%I', a.attname,b.attname),' AND ') AS matches
+    FROM pg_constraint k
+    CROSS JOIN LATERAL unnest(k.conkey,k.confkey) AS cols(src,dst)
+    JOIN pg_attribute a ON a.attrelid=k.conrelid AND a.attnum=cols.src
+    JOIN pg_attribute b ON b.attrelid=k.confrelid AND b.attnum=cols.dst
+    WHERE k.contype='f' AND k.connamespace='ledger'::regnamespace
+    GROUP BY k.oid,k.conrelid,k.confrelid
+  LOOP
+    EXECUTE format('SELECT EXISTS (SELECT FROM %s a WHERE %s AND NOT EXISTS (SELECT FROM %s b WHERE %s))',
+      item.child,item.present,item.parent,item.matches) INTO broken;
+    IF broken THEN RAISE EXCEPTION 'Invalid reference from % to %',item.child,item.parent; END IF;
+  END LOOP;
+  IF NOT EXISTS (SELECT FROM ledger.local_users WHERE login='hse' AND (NOT disabled OR password_hash IS NULL))
+     THEN RAISE EXCEPTION 'Missing manager'; END IF;
+  FOR item IN SELECT c.oid::regclass AS name FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE c.relkind IN ('r', 'm', 'S') AND c.relpersistence <> 't'
+      AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+  LOOP
+    EXECUTE 'SELECT count(r::text) FROM ONLY ' || item.name || ' r';
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_class c WHERE c.relkind = 'i'
+    AND c.relpersistence <> 't' AND pg_relation_size(c.oid) = 0)
+  THEN
+    RAISE EXCEPTION 'An index file is missing';
+  END IF;
+END $$`;
 async function openRuntime(
   root,
   home,
@@ -66,12 +107,14 @@ async function openRuntime(
       fs.existsSync(join(home, "files")))
   )
     throw Error("Missing database");
+  // Refuse a ledger from a newer build before anything in it is started or changed.
+  if (!fresh && fs.existsSync(join(home, "installed"))) schema.read(home);
   if (!fs.existsSync(keys) && fresh && !fs.existsSync(join(home, "files")))
     fs.writeFileSync(keys, JSON.stringify(generate()), {
       mode: 0o600,
       flag: "wx",
     });
-  const config = JSON.parse(fs.readFileSync(keys, "utf8"));
+  const config = keyStore.read(keys);
   if (
     fields.slice(0, 5).some((k) => typeof config[k] !== "string" || !config[k])
   )
@@ -203,6 +246,7 @@ async function openRuntime(
           "-A",
           "scram-sha-256",
           "--pwfile=" + pass,
+          "--data-checksums",
           "--locale=C",
           "-E",
           "UTF8",
@@ -301,16 +345,32 @@ async function openRuntime(
     }
     if (!fs.existsSync(join(home, "installed")))
       throw Error("Incomplete installation");
-    const version = fs.readFileSync(join(home, "installed"), "utf8").trim();
-    if (!["1", "2", "3"].includes(version))
-      throw Error("Unsupported data version");
-    if (version !== "3") {
-      await sql("-f", join(root, "sql/upgrade.sql"));
-      const stamp = join(home, "installed-" + secret());
-      fs.writeFileSync(stamp, "3\n", { mode: 0o600, flag: "wx" });
-      fs.renameSync(stamp, join(home, "installed"));
-    }
+    // A schema change on a large ledger may outlast the normal two-minute limit.
+    await schema.upgrade(home, root, (...args) =>
+      execute(
+        pg("psql"),
+        ["-X", "-v", "ON_ERROR_STOP=1", "-d", "carbon", ...args],
+        { ...opts, timeout: 1800000 },
+      ),
+    );
+    // Reading every value of every table finds a missing or damaged database file
+    // before a ledger is backed up or swapped in for the current one.
+    const readDatabase = async () => {
+      try {
+        await execute(
+          pg("psql"),
+          ["-X", "-v", "ON_ERROR_STOP=1", "-d", "carbon", "-c", databaseCheck],
+          { ...opts, timeout: 1800000 },
+        );
+      } catch (e) {
+        record("Database check failed " + (e.stderr || e.message));
+        throw Error(
+          "Cơ sở dữ liệu bị thiếu hoặc hỏng. Giữ nguyên dữ liệu và kiểm tra bản sao lưu.",
+        );
+      }
+    };
     const inspect = async () => {
+      await readDatabase();
       const counts = { documents: 0, reports: 0 };
       for (const [name, table] of [
         ["documents", "evidence_documents"],
@@ -367,7 +427,7 @@ async function openRuntime(
     };
     if (checkOnly) {
       const counts = await inspect();
-      return { close, counts };
+      return { close, counts, sql };
     }
     const DESKTOP_TOKEN = secret(),
       WORKER_KEY = secret();
@@ -401,12 +461,7 @@ async function openRuntime(
       throw Error("Invalid endpoint");
     if (config.HSE_PASS) {
       for (const field of fields.slice(5)) delete config[field];
-      const tmp = keys + "." + secret();
-      fs.writeFileSync(tmp, JSON.stringify(config), {
-        mode: 0o600,
-        flag: "wx",
-      });
-      fs.renameSync(tmp, keys);
+      keyStore.write(keys, config, keyStore.protectedFile(keys));
     }
     function launch(attempt = 0) {
       worker = child(

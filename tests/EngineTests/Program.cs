@@ -53,3 +53,4 @@ var historic=vn with{profile=legacy,rows=[vn.rows[0] with{edition=Vietnam.Legacy
 Equal(Engine.Calculate(historic).total,6.187m);
 if(Vietnam.EngineId(historic)!="vn-1.0.0")throw new Exception("Historic version");
 Console.WriteLine("PASS phase 7: six more fuel categories and historical edition");
+Golden.Run();

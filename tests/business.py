@@ -10,7 +10,7 @@ with ZipFile(os.environ["OUT"]+"/business.zip") as z:
     for file in ("VN06.docx","VN06.xlsx"):
         with ZipFile(io.BytesIO(z.read(file))) as artifact:
             text="".join("".join(ET.fromstring(artifact.read(p)).itertext()) for p in artifact.namelist() if p.endswith(".xml"))
-            for s in ("QA Company","QA Plant","QA director","9999999999","QA reference estimate","HỆ SỐ ĐIỆN THAY THẾ NĂM 2024","11232/BNNMT","2626/QĐ","8.87226916"):
+            for s in ("GP QA 123","QA manufacturing","QA digital meters","QA woodland","QA Company","QA Plant","QA director","9999999999","QA reference estimate","HỆ SỐ ĐIỆN THAY THẾ NĂM 2024","11232/BNNMT","2626/QĐ","8.87226916"):
                 assert s in text,s
             assert "DỮ LIỆU THỬ" not in text
-    print("PASS business Office files: boundaries, proxy, official references and totals")
+    print("PASS business Office files: four new profile fields, boundaries, proxy, official references and totals")

@@ -23,7 +23,8 @@ services:
       postgres: {condition: service_healthy}
     volumes:
       - ./infra/upgrade.sql:/upgrade.sql:ro
-    command: ["psql","-h","postgres","-U","postgres","-d","carbon","-f","/upgrade.sql"]
+      - ./infra/migrations:/migrations:ro
+    command: ["psql","-h","postgres","-U","postgres","-d","carbon","-v","ON_ERROR_STOP=1","-f","/upgrade.sql","-f","/migrations/004-recovery.sql"]
   redis:
     image: redis:7
     command: redis-server --appendonly yes

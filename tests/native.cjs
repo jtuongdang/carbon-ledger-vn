@@ -71,6 +71,7 @@ async function main() {
           "node tests/phase1.mjs",
           "node tests/phase2.mjs",
           "dotnet run --project tests/EngineTests",
+          "python3 tests/golden.py",
           "node tests/failed.mjs",
           "node tests/phase3.mjs",
           "node tests/phase4.mjs",
@@ -99,7 +100,9 @@ async function main() {
     for (const server of servers) server.close();
     await app.close();
   }
-  fs.rmSync(data, { recursive: true, force: true });
+  // QA_KEEP giữ lại sổ thử đã tắt, ví dụ để làm QA_LEDGER cho tests/migrate.cjs.
+  if (process.env.QA_KEEP) fs.renameSync(data, resolve(process.env.QA_KEEP));
+  else fs.rmSync(data, { recursive: true, force: true });
 }
 main().catch((e) => {
   console.error(e.message, data);

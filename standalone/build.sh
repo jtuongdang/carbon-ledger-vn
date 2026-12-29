@@ -16,6 +16,7 @@ npm run build --prefix esg-console
 mkdir -p .native/runtime/api/ui
 rsync -a --delete esg-console/dist/ .native/runtime/api/ui/
 cp phase-0-schema.sql infra/upgrade.sql .native/runtime/sql/
+rsync -a --delete --include='*.sql' --exclude='*' infra/migrations/ .native/runtime/sql/migrations/
 sed '/^INSERT INTO tenants VALUES/,$d' infra/seed.sql >.native/runtime/sql/base.sql
 grep -q 'CREATE FUNCTION due_orgs' .native/runtime/sql/base.sql
 echo 'COMMIT;' >>.native/runtime/sql/base.sql

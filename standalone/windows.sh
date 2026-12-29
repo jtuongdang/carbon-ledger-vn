@@ -27,6 +27,7 @@ cp standalone/{jobs,windows_reader,archive}.py .native/win/jobs/
 mkdir -p .native/win/jobs/app
 cp doc-worker/app/{tasks,extract,render}.py .native/win/jobs/app/
 cp phase-0-schema.sql infra/upgrade.sql .native/runtime/sql/base.sql .native/win/sql/
+rsync -a --delete --include='*.sql' --exclude='*' infra/migrations/ .native/win/sql/migrations/
 dotnet publish carbon-core-api -r win-x64 --self-contained true -c Release -o .native/win/api
 npm run build --prefix esg-console
 rsync -a --delete esg-console/dist/ .native/win/api/ui/

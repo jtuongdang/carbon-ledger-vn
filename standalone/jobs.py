@@ -1,3 +1,8 @@
+import sys
+if __name__ == "__main__" and sys.argv[1:2] in (["pack"], ["unpack"], ["verify"]):
+    import archive
+    sys.exit(0)
+
 import json
 import os
 import subprocess

@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+export PATH="$PWD/.native/venv/bin:$PATH"
 release=desktop/release
 version=$(node -p "require('./desktop/package.json').version")
 image="CarbonLedger-VN-$version-arm64.dmg"
@@ -20,12 +21,18 @@ if [[ -n "${QA_LEDGER:-}" ]]; then
 fi
 node tests/native.cjs
 node tests/native.cjs esg-console/overview.e2e.mjs
+node tests/native.cjs esg-console/totals.e2e.mjs
+node tests/native.cjs tests/manager-recovery.mjs
 node tests/native.cjs tests/management.mjs
 node tests/native.cjs tests/scopes.mjs
 .native/venv/bin/python tests/office.py
 node tests/license.cjs
 node tests/archive.cjs
 node tests/vault.cjs
+node tests/legacy.cjs
+node tests/keys.cjs
 node tests/recovery.cjs
+node tests/migrate.cjs
+node tests/failure.cjs
 if [[ -e .native/invoice.png ]]; then QA_IMAGE=.native/invoice.png node tests/recovery.cjs; fi
 python3 standalone/distribution.py --audit

@@ -37,7 +37,7 @@ async function run(check) {
 }
 const password = randomUUID(),
   newPassword = randomUUID();
-let key;
+let key, recovery;
 try {
   await run(async (page, app) => {
     const field = (n) => page.locator('[name="' + n + '"]');
@@ -60,6 +60,17 @@ try {
     await form.locator("[name=code]").fill(otp(key, -1));
     await form.locator(".primary").click();
     await page.getByText("Tạo doanh nghiệp", { exact: true }).first().waitFor();
+    await page.locator("#security").click();
+    await form.locator("[name=password]").fill(newPassword);
+    page.once("dialog", async (dialog) => {
+      await dialog.accept();
+    });
+    await form.locator("#issueCodes").click();
+    await form.locator(".recovery-list").waitFor();
+    const codes = await form.locator("code").allTextContents();
+    assert.equal(codes.length, 10);
+    recovery = codes[0];
+    await form.locator(".primary").click();
     const permitted = await app.evaluate(async ({ Menu, dialog }) => {
       const before = dialog.showSaveDialog,
         deny = dialog.showErrorBox;
@@ -116,7 +127,7 @@ try {
       "PASS empty installation, distinct credentials, MFA and onboarding",
     );
   });
-  await run(async (page) => {
+  await run(async (page, app) => {
     await page.locator(".login [name=name]").fill("hse");
     await page.locator(".login [name=password]").fill(newPassword);
     await page.locator(".login .primary").click();
@@ -124,6 +135,26 @@ try {
     await page.locator(".login .primary").click();
     await page.locator(".empty .primary").click();
     await page.locator(".onboard[open] [name=companyName]").waitFor();
+    await app.evaluate(({ powerMonitor }) => {
+      powerMonitor.emit("lock-screen");
+    });
+    await page.locator(".login [name=name]").waitFor();
+    assert.equal(
+      await page.evaluate(async () => (await fetch("/api/me")).status),
+      401,
+    );
+    await page.getByRole("button", { name: "Mất thiết bị OTP" }).click();
+    await page.locator(".login [name=password]").fill(newPassword);
+    await page.locator(".login [name=recovery]").fill(recovery);
+    await page.locator(".login .primary").click();
+    const replacement = await page.locator(".login code.secret").innerText();
+    await page.locator(".login [name=code]").fill(otp(replacement));
+    await page.locator(".login .primary").click();
+    await page.locator(".empty .primary").waitFor();
+    console.log(
+      "PASS issue backup codes and replace the OTP device from the login screen",
+    );
+    console.log("PASS screen lock hides the workspace and revokes the session");
     console.log(
       "PASS offline restart, MFA sign-in, company wizard, no external runtime in PATH",
     );

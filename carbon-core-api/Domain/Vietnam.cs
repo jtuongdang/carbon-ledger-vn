@@ -14,8 +14,9 @@ public static class Vietnam
     public const string Edition = "VN-2626-AR5-v2";
     public static string EditionFor(JsonObject profile)=>profile.Str("edition")==Legacy?Legacy:Edition;
     public const string Version = "vn-1.0.0";
+    public const string Latest = "vn-2.0.0";
     public static bool Live(JsonObject profile) => profile.Str("mode") == "BUSINESS";
-    public static string EngineId(Inventory input) => Live(input.profile) ? (EditionFor(input.profile)==Legacy?Version:"vn-2.0.0") : Engine.Version;
+    public static string EngineId(Inventory input) => Live(input.profile) ? (EditionFor(input.profile)==Legacy?Version:Latest) : Engine.Version;
     static Reference Fuel(string source, string gas, decimal value,int item) =>
         new(source,gas,value,$"2626/QĐ-BTNMT · PL I · 1.{item}", "2022-10-10");
     public static readonly Reference[] Catalog = [
@@ -76,7 +77,7 @@ public static class Vietnam
         var energy=row.unit=="TJ"?q:q*(row.unit=="L"?density!.Value:1)*ncv!.Value/1000000;
         var mass=decimal.Round(energy*f.value,12);
         var gwp=Engine.Gwp(f.gas,"AR5");
-        var formula=row.unit=="TJ"?"TJ": (row.unit=="L"? $"L × {density} kg/L":"kg")+$" × {ncv} MJ/kg / 10⁶";
+        var formula=row.unit=="TJ"?"TJ": (row.unit=="L"? FormattableString.Invariant($"L × {density} kg/L"):"kg")+FormattableString.Invariant($" × {ncv} MJ/kg / 10⁶");
         return new(row.id,$"S1.{row.category}.{f.gas}",a,b,1,f,q,formula+" × EF × GWP / 1000",
             mass,gwp,decimal.Round(mass*gwp/1000,12),null);
     }

@@ -17,10 +17,24 @@ function key(password, salt) {
 async function processZip(root, mode, home, path) {
   const bin = root ? join(root, "jobs/python.exe") : "python3";
   const script = root ? join(root, "jobs/archive.py") : "standalone/archive.py";
-  await run(bin, ["-I", "-B", script, mode, home, path], {
+  const mac = root && process.platform === "darwin";
+  const program = mac ? join(root, "jobs/jobs") : bin;
+  const args = mac
+    ? [mode, home, path]
+    : ["-I", "-B", script, mode, home, path];
+  const keys = require("./keys.cjs");
+  const file = join(home, "keys.json");
+  const portable =
+    mode === "pack" && keys.protectedFile(file)
+      ? JSON.stringify(keys.read(file))
+      : "";
+  const task = run(program, args, {
     windowsHide: true,
     timeout: 1800000,
   });
+  task.child.stdin.on("error", () => {});
+  task.child.stdin.end(portable);
+  await task;
 }
 async function decrypt(src, out, password) {
   const fd = await fs.promises.open(src, "r");
@@ -77,6 +91,7 @@ async function copy(root, home, path, password, restore) {
       fs.appendFileSync(tmp, enc.getAuthTag());
       fs.unlinkSync(zip);
       await decrypt(tmp, zip, password);
+      await processZip(root, "verify", home, zip);
       if (fs.existsSync(path)) throw Error("Tệp đã tồn tại.");
       fs.renameSync(tmp, path);
     }

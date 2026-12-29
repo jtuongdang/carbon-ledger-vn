@@ -42,7 +42,7 @@ with ZipFile(folder / "EVIDENCE_ZIP.zip") as archive:
             if "VN06" in name:
                 for item in (
                     "I. Thông tin",
-                    "II. Hoạt động",
+                    "II. Thông tin về hoạt động",
                     "III. Kết quả",
                     "27.9612120684",
                 ):

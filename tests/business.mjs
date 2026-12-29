@@ -13,6 +13,10 @@ const profile = {
   boundary: "QA production",
   representative: "QA director",
   infrastructure: "QA site",
+  registration: "GP QA 123",
+  industry: "QA manufacturing",
+  dataSystem: "QA digital meters",
+  sinks: "QA woodland",
 };
 const test = {
   companyName: "QA Company",
@@ -83,6 +87,8 @@ for (const kind of ["GRID", "DO"]) {
     reason: "Independent review",
   };
   await e.call(post, { ...body, edition: "TEST-v1" }, 422);
+  // R22 chưa có hệ số được công bố trong danh mục: không được xác nhận.
+  await e.call(post, { ...body, category: "R22", unit: "kg" }, 422);
   await h.call(post, body, 403);
   if (kind === "DO") {
     await e.call(post, body, 422);
