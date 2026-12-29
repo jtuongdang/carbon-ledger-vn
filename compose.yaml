@@ -1,0 +1,76 @@
+name: carbonledger-vn
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: carbon
+      POSTGRES_PASSWORD: ${DB_ADMIN:?Run python3 init.py}
+      DB_PASS: ${DB_PASS}
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ./phase-0-schema.sql:/docker-entrypoint-initdb.d/01.sql:ro
+      - ./infra/seed.sql:/docker-entrypoint-initdb.d/02.sql:ro
+      - ./infra/factors.sql:/docker-entrypoint-initdb.d/03.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -h localhost -U postgres -d carbon"]
+      interval: 3s
+      retries: 30
+  upgrade:
+    image: postgres:16
+    environment:
+      PGPASSWORD: ${DB_ADMIN}
+    depends_on:
+      postgres: {condition: service_healthy}
+    volumes:
+      - ./infra/upgrade.sql:/upgrade.sql:ro
+    command: ["psql","-h","postgres","-U","postgres","-d","carbon","-f","/upgrade.sql"]
+  redis:
+    image: redis:7
+    command: redis-server --appendonly yes
+    volumes: ["queue:/data"]
+  minio:
+    image: cgr.dev/chainguard/minio@sha256:e8f093ed06f689c29bc6eb714971b0ccbf9134b564a8dea129df3d7acfad55ab
+    command: ["server","/data"]
+    environment:
+      MINIO_ROOT_USER: carbon
+      MINIO_ROOT_PASSWORD: ${S3_PASS}
+    volumes: ["evidence:/data"]
+  console:
+    build: ./esg-console
+    depends_on: [api]
+    ports: ["127.0.0.1:${UI_PORT:-5176}:80"]
+  worker:
+    build: ./doc-worker
+    environment:
+      WORKER_KEY: ${WORKER_KEY}
+      PACK_KEY: ${PACK_KEY}
+    depends_on: [api,redis]
+    restart: on-failure:5
+    mem_limit: 1200m
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    read_only: true
+    tmpfs: ["/tmp:rw,nosuid,noexec,size=192m"]
+  api:
+    build: ./carbon-core-api
+    restart: on-failure:5
+    environment:
+      Logging__LogLevel__Default: Warning
+      DB_PASS: ${DB_PASS}
+      S3_PASS: ${S3_PASS}
+      WORKER_KEY: ${WORKER_KEY}
+      EDITOR_PASS: ${EDITOR_PASS}
+      MFA_KEY: ${MFA_KEY:?Run python3 init.py}
+      HSE_PASS: ${HSE_PASS}
+      CONSULTANT_PASS: ${CONSULTANT_PASS}
+      AUDITOR_PASS: ${AUDITOR_PASS}
+    depends_on:
+      postgres: {condition: service_healthy}
+      upgrade: {condition: service_completed_successfully}
+      minio: {condition: service_started}
+      redis: {condition: service_started}
+    ports: ["127.0.0.1:${API_PORT:-5186}:8080"]
+volumes:
+  db:
+  evidence:
+  queue:

@@ -1,0 +1,618 @@
+/* Shared desktop typography. Local Vietnamese and Latin variable fonts. */
+:root {
+  --ui-font: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+  --control: 34px;
+  font: 400 14px/1.5 var(--ui-font);
+  font-synthesis: none;
+  font-variant-numeric: tabular-nums lining-nums;
+  --line: #bdcbda;
+  --blue: #135ea8;
+}
+:where(input, textarea, select, button) {
+  font-family: var(--ui-font);
+  font-variant-numeric: inherit;
+}
+button,
+select,
+input,
+textarea,
+.primary {
+  border-radius: 5px;
+  line-height: 1.45;
+}
+button,
+.primary {
+  min-height: var(--control);
+  font-weight: 550;
+  padding: 5px 11px;
+  gap: 6px;
+}
+button:not(:disabled):active {
+  box-shadow: inset 0 1px 3px #19354a36;
+}
+button:disabled {
+  opacity: 1;
+  color: #697789;
+  background: #eef1f5;
+  border-color: #c6d0dc;
+}
+.primary {
+  background: linear-gradient(#1a70bf, #125da4);
+  border-color: #0d599c;
+}
+input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"]),
+select,
+textarea {
+  min-height: var(--control);
+  font-weight: 450;
+  padding: 5px 9px;
+  color: #152e49;
+  box-shadow: inset 0 1px 2px #223d5c09;
+}
+input[type="checkbox"],
+input[type="radio"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #085eac;
+  flex: none;
+  margin: 0 3px 0 0;
+  vertical-align: middle;
+}
+input::placeholder,
+textarea::placeholder {
+  color: #64758a;
+  opacity: 1;
+}
+:where(button, input, textarea, select, a):focus-visible {
+  outline: 2px solid #146ec4;
+  outline-offset: 1px;
+}
+.credential input:not([type="checkbox"]) {
+  box-shadow: none;
+}
+.login label,
+.login input,
+.login .primary {
+  font-size: 14px;
+}
+.login .primary {
+  min-height: 43px;
+}
+.login form {
+  width: min(430px, 100%);
+}
+.login .brand {
+  letter-spacing: -0.65px;
+}
+.login h2 {
+  font-size: 20px;
+  letter-spacing: -0.3px;
+  margin: 16px 0 4px;
+}
+h3,
+.ov-title {
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.45;
+}
+small,
+.overview small,
+.ov-head b,
+.overview table,
+.tag,
+.tabs button,
+header,
+footer,
+.workbook,
+.ribbon button,
+footer button {
+  font-size: 13px;
+}
+footer strong,
+.item .tag {
+  font-size: 12px;
+}
+.app > .ribbon,
+header {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.ribbon button,
+header > button,
+header select,
+.tools .primary {
+  height: auto;
+  min-height: var(--control);
+  padding-inline: 9px;
+}
+.ribbon {
+  padding: 5px 8px;
+  background: linear-gradient(#fff, #e9f0f8);
+}
+.ribbon button[aria-pressed="true"] {
+  font-weight: 650;
+  color: #553100;
+}
+.ribbon .exit {
+  color: #872716;
+}
+header {
+  padding: 6px 10px;
+  gap: 6px;
+}
+header select {
+  font-size: 13px;
+  font-weight: 550;
+}
+.tabs > div {
+  height: 34px;
+}
+.tabs button + button {
+  min-width: 26px;
+}
+footer > * {
+  height: 29px;
+}
+footer button {
+  min-height: 29px;
+}
+footer strong {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  display: block;
+  text-align: center;
+  line-height: 29px;
+  overflow: hidden;
+}
+.actions {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.tools,
+.bar {
+  row-gap: 7px;
+}
+.tools label:not(.primary),
+.bar label {
+  line-height: 1.5;
+}
+table {
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+th {
+  height: 36px;
+  background: #e9f0f7;
+  color: #203a54;
+  font-weight: 620;
+}
+td {
+  height: 35px;
+}
+th,
+td {
+  padding-block: 6px;
+}
+.num,
+.ov-chart b {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+dialog,
+dialog.onboard,
+dialog.access {
+  font: 400 14px/1.5 var(--ui-font);
+  max-height: 92dvh;
+  max-width: 96vw;
+  overflow: auto;
+  white-space: normal;
+}
+dialog h3 {
+  padding-block: 12px;
+}
+dialog label,
+.verify label {
+  font-size: 13px;
+  font-weight: 550;
+  color: #284663;
+}
+dialog input,
+dialog select,
+dialog textarea,
+.verify input,
+.verify select,
+.verify textarea {
+  font-size: 14px;
+}
+dialog .actions {
+  position: sticky;
+  bottom: 0;
+  background: white;
+  padding: 10px 0 2px;
+  z-index: 3;
+  border-top: 1px solid #d6e1ee;
+}
+dialog .actions button {
+  min-width: 84px;
+}
+dialog form,
+dialog form > *,
+.pair label,
+.verify label {
+  min-width: 0;
+}
+dialog .pair {
+  gap: 11px 16px;
+}
+dialog .bar label {
+  padding: 4px 7px;
+  gap: 5px;
+}
+dialog .bar label:has(input:checked) {
+  background: #e1efff;
+  border-radius: 4px;
+  color: #064d85;
+}
+dialog .error {
+  font-weight: 500;
+  color: #9c291f;
+}
+.verify label {
+  grid-template-columns: minmax(86px, 36%) minmax(0, 1fr);
+  gap: 5px;
+  white-space: normal;
+}
+.verify .actions button {
+  white-space: normal;
+}
+.verify small {
+  overflow-wrap: anywhere;
+}
+.home.overview {
+  gap: 14px;
+  min-width: 0;
+}
+.overview .ov-head {
+  flex-wrap: wrap;
+}
+.overview h1 {
+  font-weight: 680;
+  letter-spacing: -0.4px;
+}
+.ov-stats button {
+  font-size: 14px;
+  font-weight: 500;
+}
+.ov-stats button strong {
+  font-size: 25px;
+  line-height: 1.25;
+  letter-spacing: -0.65px;
+}
+.ov-stats button svg {
+  width: 24px;
+  height: 24px;
+}
+.ov-body article {
+  overflow: auto;
+}
+.ov-title {
+  letter-spacing: -0.12px;
+}
+.ov-body article > button {
+  padding-block: 10px;
+}
+@media (max-width: 1180px) {
+  .mini-brand {
+    display: none;
+  }
+  .ribbon button,
+  header > button {
+    padding-inline: 6px;
+  }
+  .ribbon button {
+    gap: 4px;
+  }
+  .home.overview {
+    padding: 12px;
+  }
+  .ov-stats button {
+    font-size: 13px;
+    padding: 10px;
+    column-gap: 7px;
+  }
+  .ov-body {
+    grid-template-columns: minmax(0, 1fr) 245px;
+  }
+  .ov-body td:first-child,
+  .ov-body th:first-child {
+    white-space: normal;
+  }
+  .queue {
+    grid-template-columns: 222px minmax(240px, 1fr) 324px;
+  }
+  .item {
+    white-space: normal;
+  }
+  .clock {
+    display: none;
+  }
+}
+@media (max-width: 940px) {
+  .ov-body {
+    grid-template-columns: 1fr;
+  }
+  .ov-stats {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media print {
+  .app > nav,
+  .app > header,
+  .app > .tabs,
+  .app > footer {
+    display: none !important;
+  }
+}
+
+.management {
+  width: min(860px, 96vw);
+  padding: 12px;
+}
+.management > .bar:first-child {
+  justify-content: space-between;
+  background: #e7f1fc;
+}
+.management > .panel {
+  max-height: 32vh;
+  min-height: 100px;
+}
+.management label {
+  display: grid;
+  gap: 5px;
+}
+.management [role="alert"] {
+  color: #982722;
+}
+.management form {
+  padding: 14px 0 0;
+}
+@media (max-width: 1140px) {
+  header > svg {
+    display: none;
+  }
+  header > .tag {
+    margin-left: 0;
+  }
+  header {
+    font-size: 12px;
+  }
+  header > button {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .overview article small {
+    padding: 8px;
+  }
+  .ov-stats button {
+    padding: 8px;
+  }
+  .home.overview {
+    gap: 9px;
+  }
+}
+@media (max-height: 710px) {
+  .overview td,
+  .overview th {
+    height: 32px !important;
+    padding-block: 4px !important;
+  }
+  .ov-title {
+    padding: 7px 10px;
+  }
+  .home.overview {
+    padding: 9px 12px;
+    gap: 8px;
+  }
+}
+.trends label {
+  display: grid;
+  gap: 5px;
+}
+.trends .panel {
+  max-height: 36vh;
+}
+.trends td {
+  padding: 9px;
+}
+.trends form p {
+  margin: 16px;
+}
+header > select {
+  margin-right: 0;
+  max-width: min(20vw, 260px);
+  text-overflow: ellipsis;
+}
+header > .tag {
+  margin-left: auto;
+}
+header:has(#management) > select {
+  max-width: min(17vw, 220px);
+}
+@media (max-width: 1250px) {
+  header:has(#management) > .switch-label,
+  header:has(#management) > svg {
+    display: none;
+  }
+  header {
+    gap: 5px;
+  }
+}
+@media (max-width: 1070px) {
+  header > .switch-label,
+  header > svg,
+  header:has(#management) > button svg {
+    display: none;
+  }
+  header:has(#management) > button {
+    padding-inline: 6px;
+  }
+  header > select {
+    flex: 1;
+    min-width: 110px;
+    max-width: 240px;
+  }
+  header:has(#management) > select {
+    max-width: 195px;
+  }
+}
+@media (max-height: 710px) {
+  .home.overview .ov-title {
+    padding: 7px 11px;
+  }
+  .home.overview .ov-stats button {
+    padding-block: 7px;
+  }
+}
+header > button,
+header > select,
+.ribbon > button {
+  white-space: nowrap;
+}
+button svg,
+.primary svg {
+  flex-shrink: 0;
+}
+dialog[open] {
+  scroll-padding-block: 16px 66px;
+}
+dialog input,
+dialog select {
+  min-width: 0;
+}
+.management .panel {
+  overflow: auto;
+}
+.management td:last-child {
+  white-space: nowrap;
+}
+.tab-strip {
+  display: flex;
+  align-items: stretch;
+  background: #d8e4f2;
+  min-width: 0;
+}
+.tab-strip .tabs {
+  flex: 1;
+  min-width: min(45vw, 420px);
+}
+.tab-strip .toast {
+  position: static;
+  max-width: 50%;
+  padding: 5px 14px;
+  border-radius: 0;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.5;
+}
+.tab-strip .toast:after {
+  content: "×";
+  margin-left: 12px;
+  font-size: 16px;
+}
+.verify fieldset > .bar:last-child,
+.verify fieldset > button.primary:last-child {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+}
+.verify button[value="yes"] {
+  background: #1163ad;
+  color: white;
+  border-color: #10599a;
+}
+.verify .bar:last-child > button {
+  flex: 1;
+}
+.verify {
+  scroll-padding-bottom: 56px;
+}
+@media print {
+  .tab-strip {
+    display: none;
+  }
+}
+
+@media (min-width: 1251px) {
+  header > select[aria-label="Cơ sở và năm"] {
+    max-width: clamp(280px, calc(100vw - 1030px), 385px);
+  }
+  header:has(#management) > select[aria-label="Cơ sở và năm"] {
+    max-width: clamp(238px, calc(100vw - 1090px), 360px);
+  }
+}
+.ov-title.sum-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.sum-title strong {
+  font-size: 14px;
+  font-weight: 680;
+}
+.overview .ov-chart {
+  grid-template-columns: minmax(245px, 24%) 1fr minmax(162px, 16%);
+  font-size: 14px;
+  gap: 16px;
+  align-items: center;
+}
+.overview .ov-chart b {
+  font-weight: 620;
+  white-space: nowrap;
+}
+.ov-chart meter {
+  appearance: none;
+  display: block;
+  block-size: 10px;
+  border: 0;
+  background: #e5edf6;
+  border-radius: 6px;
+  overflow: hidden;
+  --fill: #2475bc;
+}
+.ov-chart meter[data-scope="S2"] {
+  --fill: #0a8879;
+}
+.ov-chart meter[data-scope="S3"] {
+  --fill: #7054b7;
+}
+.ov-chart meter::-webkit-meter-bar {
+  background: #e5edf6;
+  border: none;
+  border-radius: 5px;
+  block-size: 10px;
+}
+.ov-chart meter::-webkit-meter-optimum-value {
+  background: var(--fill);
+  border-radius: 5px;
+}
+@media print {
+  .ov-chart meter {
+    print-color-adjust: exact;
+  }
+}
+.overview .sum-title strong {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 12px;
+  white-space: nowrap;
+}
+.sum-title strong span:first-child {
+  font-weight: 550;
+  color: #3c5672;
+}
+.sum-title strong span + span {
+  font-size: 15px;
+  color: #0a4d88;
+}
