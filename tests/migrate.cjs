@@ -114,7 +114,7 @@ async function test() {
 
   await open(home, async (ask) => {
     await ask(
-      "DROP TABLE ledger.extension_versions; DELETE FROM ledger.schema_migrations WHERE version=5",
+      "DROP TABLE ledger.extension_versions; DELETE FROM ledger.schema_migrations WHERE version>=5",
     );
   });
   fs.writeFileSync(join(home, "installed"), "4\n");

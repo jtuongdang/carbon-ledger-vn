@@ -107,6 +107,7 @@ api.AddEndpointFilter(async (context, next) =>
     return result;
 });
 Operations.Routes(api);
+FacilityForms.Routes(api);
 ExtensionsApi.Routes(api);
 ExtensionExport.Routes(api);
 if(LocalStore.Enabled)Exchange.Routes(api);

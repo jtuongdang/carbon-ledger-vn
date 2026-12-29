@@ -1,4 +1,4 @@
-"""Recompute the golden runs without the C# engine. Factors come from docs/desktop/Phases-5-14.md."""
+"""Recompute the golden runs without the C# engine."""
 import json
 from collections import defaultdict
 from decimal import Decimal as D, ROUND_HALF_EVEN, localcontext

@@ -213,23 +213,33 @@
   position: relative;
   background: white;
   box-shadow: 0 3px 10px #172c4080;
-  padding: 40px 46px;
+  padding: 21mm 18mm 21mm 31mm;
   color: #000;
   font:
-    14px/1.42 "Inter Variable",
+    13pt/1.3 "Times New Roman",
     sans-serif;
   overflow-wrap: anywhere;
   print-color-adjust: exact;
 }
+.sheet-number {
+  position: absolute;
+  top: 8mm;
+  inset-inline: 0;
+  text-align: center;
+  font:
+    13pt "Times New Roman",
+    serif;
+  color: black;
+}
 .print-sheet h1 {
-  font-size: 24px;
+  font-size: 14pt;
   margin: 14px 0 9px;
   color: #000;
 }
 .print-sheet p {
   margin: 6px 0 12px;
   color: #000;
-  font-size: 13px;
+  font-size: 13pt;
 }
 .print-brand,
 .print-foot {
@@ -237,7 +247,7 @@
   justify-content: space-between;
   align-items: center;
   color: #000;
-  border-bottom: 2px solid #777;
+  border-bottom: 2px solid #000;
   padding-bottom: 8px;
   font-size: 12px;
 }
@@ -246,10 +256,10 @@
 }
 .print-foot {
   position: absolute;
-  bottom: 28px;
-  left: 46px;
-  right: 46px;
-  border-top: 1px solid #aaa;
+  bottom: 9mm;
+  left: 31mm;
+  right: 18mm;
+  border-top: 1px solid #000;
   border-bottom: none;
   padding: 8px 0 0;
   color: #000;
@@ -259,23 +269,24 @@
   border-spacing: 0;
   border-collapse: separate;
   width: 100%;
-  border-left: 1px solid #ccc;
+  border-left: 1px solid #000;
 }
 .print-sheet :is(td, th) {
   position: static;
   padding: 5px 8px;
   white-space: normal;
   overflow-wrap: anywhere;
-  border-right: 1px solid #ccc;
-  border-bottom: 1px solid #ccc;
-  font-size: 13px;
+  border-right: 1px solid #000;
+  border-bottom: 1px solid #000;
+  font-size: 12pt;
+  color: #000;
   height: auto;
   vertical-align: top;
   line-height: 1.38;
 }
 .print-sheet th {
   color: #000;
-  background: #eee;
+  background: white;
 }
 .print-sheet :is(th, td):last-child {
   text-align: right;
@@ -288,6 +299,7 @@
   }
   body:has(.print-modal),
   html:has(.print-modal) {
+    background: white !important;
     margin: 0 !important;
     padding: 0 !important;
     overflow: visible !important;
@@ -333,11 +345,11 @@
 /* Draft layout follows the two columns and numbered sections of Form 06. */
 .mau06-sheet {
   font:
-    16px/1.42 "Times New Roman",
+    13pt/1.3 "Times New Roman",
     "Noto Serif",
     serif;
   color: #000;
-  padding: 57px 65px 64px 100px;
+  padding: 21mm 18mm 21mm 31mm;
 }
 .mau06-sheet .mau06-title {
   margin: 0;
@@ -363,6 +375,9 @@
   text-align: center;
   font-weight: bold;
 }
+.mau06-identity > div:last-child > div:first-child {
+  font-size: 12pt;
+}
 .mau06-identity > div::after {
   content: "";
   display: block;
@@ -377,7 +392,7 @@
 .mau06-sheet h2 {
   text-align: center;
   color: inherit;
-  font-size: 17px;
+  font-size: 14pt;
   margin: 14px 0 0;
   line-height: 1.3;
 }
@@ -395,7 +410,7 @@
 }
 .mau06-sheet h3 {
   font:
-    bold 16px/1.4 "Times New Roman",
+    bold 13pt/1.3 "Times New Roman",
     "Noto Serif",
     serif;
 }
@@ -414,20 +429,62 @@
 }
 .mau06-grid.table-head {
   font-weight: bold;
-  background: #f4f4f4;
+  background: white;
 }
 .mau06-grid > span {
   padding: 4px 6px;
   box-shadow:
-    inset 0 -1px #ccc,
-    inset -1px 0 #ccc;
+    inset 0 -1px #000,
+    inset -1px 0 #000;
   white-space: pre-wrap;
 }
 .mau06-grid > span:first-child {
-  border-left: 1px solid #ccc;
+  border-left: 1px solid #000;
 }
 .mau06-sheet .print-foot {
-  left: 100px;
-  right: 65px;
+  left: 31mm;
+  right: 18mm;
   color: #000;
+}
+
+.print-sheet table :is(tr, th, td),
+.print-sheet table tr:hover > td {
+  color: black !important;
+  background: white !important;
+}
+
+.admin-options summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.admin-options form {
+  display: grid;
+  gap: 6px;
+  margin-top: 9px;
+}
+.internal-columns {
+  display: grid;
+  grid-template-columns: 34% minmax(0, 1fr);
+  gap: 10px;
+  text-align: center;
+  font-size: 12pt;
+}
+.internal-title h1 {
+  text-align: center;
+  margin-block: 14px;
+}
+.internal-columns i {
+  display: block;
+  margin-top: 10px;
+}
+.internal-sign {
+  margin-top: 14px;
+  grid-template-columns: 1fr 1fr;
+}
+.internal-sign > div:first-child {
+  text-align: left;
+}
+.internal-sign > div:last-child div {
+  margin-top: 16mm;
+  font-weight: bold;
 }

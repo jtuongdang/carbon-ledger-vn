@@ -8,7 +8,7 @@ public static class Exports
         ["EVIDENCE_ZIP"] = "zip"
     };
     const string PreviousTemplate = "vn1";
-    const string InventoryTemplate = "vn2";
+    const string InventoryTemplate = "vn3";
     static readonly Guid Auditor = Guid.Parse("30000000-0000-0000-0000-000000000004");
     public record Options(string Kind);
     public record Permission(Guid Subject, int Hours, bool AllowOriginal);
@@ -22,7 +22,10 @@ public static class Exports
         var payload = job["payload"]!;
         var kind = payload.Str("kind");
         var template = payload["template"]?.GetValue<string>() ?? PreviousTemplate;
-        var key = $"{db.Org}/exports/{run}/{job.Id()}.{Formats[kind]}";
+        var extension = kind switch {
+            "FORM_DOCX" => "docx", "FORM_XLSX" => "xlsx", _ => Formats[kind]
+        };
+        var key = $"{db.Org}/exports/{run}/{job.Id()}.{extension}";
         var version = await store.Put(key, bytes);
         await db.Exec($"""
             insert into report_exports(org_id,id,run_id,kind,template_version,options_hash,object_key,version_id,sha256,created_by)
@@ -56,22 +59,40 @@ public static class Exports
             select j.id,j.status,j.payload->>'kind' kind,encode(e.sha256,'hex') hash,j.result->>'error' error,
                    coalesce(e.template_version,j.payload->>'template',{PreviousTemplate}) template,
                    coalesce(j.payload->>'template',{PreviousTemplate})={InventoryTemplate} as current
-            from jobs j left join report_exports e on j.id=e.id where j.run_id={id}
+            from jobs j left join report_exports e on j.id=e.id where j.run_id={id} and not (j.payload ? 'form')
             order by e.created_at desc nulls last,j.due_at desc
             """));
         api.MapGet("/exports/{id:guid}", async (Guid id, LedgerDb db, Objects store) =>
         {
             if(Identity.Business(db.Org)) db.Allow("HSE_MANAGER");
             var file = await db.One($"select *,encode(sha256,'hex') hash from report_exports where id={id}");
-            await db.Audit("DOWNLOAD_EXPORT", id, "Report", new { });
             var kind = file.Str("kind");
+            var custom = kind is "FORM_DOCX" or "FORM_XLSX" or "SIGNED_PDF";
+            if (custom) db.Allow("HSE_MANAGER");
+            await db.Audit("DOWNLOAD_EXPORT", id, "Report", new { });
+            var template = file.Str("template_version");
             var filename = kind switch {
                 "VN06_DOCX" => "Mau-06-Du-thao",
                 "VN06_XLSX" => "Mau-06-So-lieu-doi-chieu",
                 "CBAM_XLSX" => "CBAM-Doi-chieu-noi-bo",
+                "FORM_DOCX" or "FORM_XLSX" => "Du-thao-" + template,
+                "SIGNED_PDF" => "Ban-luu-" + template,
                 _ => "Goi-bang-chung"
             };
-            return Results.File(await store.Read(file), "application/octet-stream", $"{filename}-{id}.{Formats[kind]}");
+            if (!Identity.Business(db.Org)) filename = "Thu-" + filename;
+            if (!custom && template != InventoryTemplate) filename = "Mau-cu-" + filename;
+            if (kind == "SIGNED_PDF")
+            {
+                var revoked = await db.Rows($"""
+                    select 1 from audit_logs where action='FORM_WITHDRAW'
+                      and (detail->>'body')::jsonb->'detail'->>'file'={id.ToString()}
+                    """);
+                if (revoked.Count != 0) filename = "Da-thu-hoi-" + filename;
+            }
+            var extension = kind switch {
+                "FORM_DOCX" => "docx", "FORM_XLSX" => "xlsx", "SIGNED_PDF" => "pdf", _ => Formats[kind]
+            };
+            return Results.File(await store.Read(file), "application/octet-stream", $"{filename}-{id}.{extension}");
         });
         api.MapPost("/runs/{id:guid}/grants", async (Guid id, Permission p, LedgerDb db) =>
         {

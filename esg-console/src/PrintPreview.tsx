@@ -2,6 +2,15 @@ import { useState, useLayoutEffect, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Printer, ZoomIn, ZoomOut, X } from "lucide-react";
 import { Pager, pagination } from "./Paging";
+import {
+  internalLabel,
+  word,
+  excel,
+  dateLine,
+  nationalTitle,
+  motto,
+  type Administration,
+} from "./printOffice";
 import type { PrintRow, ReportPrint } from "./printOffice";
 import type { FormBlock, Mau06 } from "./mau06";
 import { selectPrintPages } from "./printPages";
@@ -12,7 +21,11 @@ type PrinterOption = { name: string; displayName: string; isDefault: boolean };
 type PrinterSettings = { deviceName: string; copies: number; duplex: boolean };
 declare global {
   interface Window {
-    carbonExport?: (kind: Kind, bytes?: Uint8Array) => Promise<boolean>;
+    carbonExport?: (
+      kind: Kind,
+      bytes?: Uint8Array,
+      name?: string,
+    ) => Promise<boolean>;
     carbonPrint?: (
       settings: PrinterSettings,
     ) => Promise<"printed" | "cancelled">;
@@ -22,23 +35,51 @@ declare global {
 const fileNames = { pdf: "PDF", docx: "Word", xlsx: "Excel" };
 function Page({
   data: d,
+  last,
   rows,
   no,
-  total,
+  partial,
 }: {
   data: ReportPrint;
+  last: boolean;
   rows: PrintRow[];
   no: number;
-  total: number;
+  partial: boolean;
 }) {
   return (
     <article className="print-sheet">
-      <div className="print-brand">
-        <b>CarbonLedger VN</b>
-        <span>ĐỐI CHIẾU NỘI BỘ</span>
-      </div>
-      <h1>{d.title}</h1>
-      <b>{d.company}</b>
+      {no > 1 && <div className="sheet-number">{no}</div>}
+      {d.administration && no === 1 ? (
+        <div className="internal-title">
+          <div className="internal-columns">
+            <div>
+              <b>{d.company.toUpperCase()}</b>
+              <div>Số: {d.administration.number}</div>
+            </div>
+            <div>
+              <b>{nationalTitle}</b>
+              <div>
+                <b>{motto}</b>
+              </div>
+              <i>{dateLine(d.administration)}</i>
+            </div>
+          </div>
+          <h1>
+            BÁO CÁO
+            <br />
+            {d.title}
+          </h1>
+        </div>
+      ) : (
+        <>
+          <div className="print-brand">
+            <b>CarbonLedger VN</b>
+            <span>{internalLabel(d)}</span>
+          </div>
+          <h1>{d.title}</h1>
+          <b>{d.company}</b>
+        </>
+      )}
       <div>{d.site}</div>
       <p>{d.status}</p>
       <table>
@@ -64,11 +105,23 @@ function Page({
           ))}
         </tbody>
       </table>
+      {last && d.administration && (
+        <div className="internal-columns internal-sign">
+          <div>
+            <b>Nơi nhận:</b>
+            <div>{d.administration.recipients}</div>
+          </div>
+          <div>
+            <b>{d.administration.role.toUpperCase()}</b>
+            <div>{d.administration.signer}</div>
+          </div>
+        </div>
+      )}
       <div className="print-foot">
-        <span>CarbonLedger VN · {d.title}</span>
         <span>
-          Trang {no} / {total}
+          {internalLabel(d)} · {d.title}
         </span>
+        {partial && <span>TRÍCH TRANG</span>}
       </div>
     </article>
   );
@@ -80,7 +133,7 @@ function paginate(data: ReportPrint) {
     while (split.some((v) => v.length))
       expanded.push(
         split.map((v, i) =>
-          v.splice(0, [330, 520, 320][i]).join(""),
+          v.splice(0, [230, 350, 220][i]).join(""),
         ) as PrintRow,
       );
   }
@@ -98,15 +151,16 @@ function Mau06Page({
   form,
   rows,
   no,
-  total,
+  partial,
 }: {
   form: Mau06;
   rows: FormBlock[];
   no: number;
-  total: number;
+  partial: boolean;
 }) {
   return (
     <article className="print-sheet mau06-sheet">
+      {no > 1 && <div className="sheet-number">{no}</div>}
       {no === 1 && (
         <header className="mau06-title">
           <div className="mau06-number">{form.number}</div>
@@ -165,19 +219,22 @@ function Mau06Page({
         })}
       </div>
       <div className="print-foot">
-        <span>DỰ THẢO · CHƯA PHÊ DUYỆT ĐỂ NỘP</span>
         <span>
-          Trang {no} / {total}
+          {form.status.includes("DỮ LIỆU THỬ") && "DỮ LIỆU THỬ · "}DỰ THẢO ·
+          CHƯA PHÊ DUYỆT ĐỂ NỘP
         </span>
+        {partial && <span>TRÍCH TRANG</span>}
       </div>
     </article>
   );
 }
-function Preview({
+export function Preview({
   data,
   close,
+  configure,
 }: {
   data: ReportPrint | InventoryPrint;
+  configure?: (meta?: Administration) => void;
   close: () => void;
 }) {
   const frame = useRef<HTMLDivElement>(null),
@@ -198,16 +255,22 @@ function Preview({
   const [lines] = useState<PreviewLine[]>(() =>
     inventory ? data.form.blocks : paginate(data),
   );
-  const printPage = (rows: PreviewLine[], page: number, total: number) =>
+  const printPage = (rows: PreviewLine[], page: number, partial: boolean) =>
     inventory ? (
       <Mau06Page
         form={data.form}
         rows={rows as FormBlock[]}
         no={page}
-        total={total}
+        partial={partial}
       />
     ) : (
-      <Page data={data} rows={rows as PrintRow[]} no={page} total={total} />
+      <Page
+        last={pages.length === 0 || page === pages.length}
+        data={data}
+        rows={rows as PrintRow[]}
+        no={page}
+        partial={partial}
+      />
     );
   const factor = zoom || fit;
   const selectedPages =
@@ -285,7 +348,7 @@ function Preview({
       const available =
         box.querySelector(".print-foot")!.getBoundingClientRect().top -
         body.getBoundingClientRect().top -
-        12;
+        30;
       const later = inventory
         ? available +
           box.querySelector(".mau06-title")!.getBoundingClientRect().height
@@ -308,12 +371,16 @@ function Preview({
         const keepWithNext =
           inventory &&
           !Array.isArray(entry) &&
-          (entry.style === "heading" || entry.style === "table-head") &&
+          (entry.style === "heading" ||
+            entry.style === "table-head" ||
+            (!Array.isArray(next) && next?.style === "signature")) &&
           next &&
           !Array.isArray(next) &&
           next.style !== "break";
+        const signature = !next ? box.querySelector(".internal-sign") : null;
         const required =
           measured +
+          (signature ? signature.getBoundingClientRect().height + 18 : 0) +
           (keepWithNext ? all[i + 1].getBoundingClientRect().height : 0);
         if (height && (explicitBreak || height + required > limit)) {
           result.push([]);
@@ -372,19 +439,32 @@ function Preview({
         if (inventory)
           bytes = kind === "docx" ? data.document : await data.workbook();
         else {
-          const office = await import("./printOffice");
-          bytes = kind === "docx" ? office.word(data) : office.excel(data);
+          bytes = kind === "docx" ? word(data) : excel(data);
         }
       }
+      const formName = inventory
+        ? data.form.title === "KẾ HOẠCH"
+          ? "Mau-02-IV-Ke-hoach"
+          : data.form.number.startsWith("Mẫu số 02")
+            ? "Mau-02-III-Bao-cao"
+            : "Mau-06"
+        : "Doi-chieu-noi-bo";
+      const test = inventory
+        ? data.form.status.includes("DỮ LIỆU THỬ")
+        : data.test;
+      const fileName =
+        (test ? "Thu-" : "") +
+        formName +
+        (inventory ? "-Du-thao" : "") +
+        (kind === "pdf" && selected.size < pages.length ? "-Trich-trang" : "");
       if (window.carbonExport) {
-        const done = await window.carbonExport(kind, bytes);
+        const done = await window.carbonExport(kind, bytes, fileName);
         note(done ? "Đã lưu " + fileNames[kind] : "Đã hủy lưu.");
       } else if (bytes) {
         const href = URL.createObjectURL(new Blob([new Uint8Array(bytes)]));
         const a = document.createElement("a");
         a.href = href;
-        a.download =
-          (inventory ? "Mau-06-Du-thao." : "CarbonLedger-VN.") + kind;
+        a.download = fileName + "." + kind;
         a.click();
         setTimeout(() => URL.revokeObjectURL(href), 10000);
       }
@@ -404,7 +484,9 @@ function Preview({
       <div className="preview-titlebar">
         <div>
           <h2>Xem trước bản in</h2>
-          <span>{inventory ? "Mẫu số 06 · Dự thảo" : data.title}</span>
+          <span>
+            {inventory ? data.form.number + " · Dự thảo" : data.title}
+          </span>
         </div>
         <button type="button" disabled={busy} onClick={close}>
           <X size={15} aria-hidden="true" /> Đóng
@@ -523,11 +605,94 @@ function Preview({
               nội dung.
             </small>
           </div>
+          {!inventory && configure && (
+            <details className="admin-options">
+              <summary>Thể thức hành chính</summary>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  configure(
+                    Object.fromEntries(
+                      new FormData(e.currentTarget),
+                    ) as Administration,
+                  );
+                }}
+              >
+                <label>
+                  Số và ký hiệu
+                  <input
+                    name="number"
+                    maxLength={35}
+                    defaultValue={data.administration?.number}
+                    required
+                  />
+                </label>
+                <label>
+                  Địa danh
+                  <input
+                    name="place"
+                    maxLength={45}
+                    defaultValue={data.administration?.place}
+                    required
+                  />
+                </label>
+                <label>
+                  Ngày văn bản
+                  <input
+                    name="date"
+                    type="date"
+                    defaultValue={data.administration?.date}
+                    required
+                  />
+                </label>
+                <label>
+                  Chức vụ
+                  <input
+                    name="role"
+                    maxLength={60}
+                    defaultValue={data.administration?.role}
+                    required
+                  />
+                </label>
+                <label>
+                  Người ký
+                  <input
+                    name="signer"
+                    maxLength={80}
+                    defaultValue={data.administration?.signer}
+                    required
+                  />
+                </label>
+                <label>
+                  Nơi nhận
+                  <input
+                    name="recipients"
+                    maxLength={120}
+                    defaultValue={data.administration?.recipients}
+                    required
+                  />
+                </label>
+                <button disabled={busy}>Áp dụng cho dự thảo</button>
+                {data.administration && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => configure()}
+                  >
+                    Về bảng đối chiếu
+                  </button>
+                )}
+                <small>
+                  PDF và Word có phần ký. Excel là bảng số liệu kèm theo.
+                </small>
+              </form>
+            </details>
+          )}
         </aside>
         <div className="print-stage" tabIndex={-1} ref={frame}>
           {!pages.length && (
             <div ref={sample} className="print-sample">
-              {printPage(lines, 1, 1)}
+              {printPage(lines, 1, false)}
             </div>
           )}
           <div className="print-scale" style={{ zoom: factor }}>
@@ -545,7 +710,7 @@ function Preview({
                   .filter(Boolean)
                   .join(" ")}
               >
-                {printPage(rows, n + 1, pages.length)}
+                {printPage(rows, n + 1, selected.size < pages.length)}
               </div>
             ))}
           </div>
@@ -623,7 +788,14 @@ export function PrintButton({
         <Printer size={15} />
         {label}
       </button>
-      {doc && <Preview data={doc} close={() => show(undefined)} />}
+      {doc && (
+        <Preview
+          key={JSON.stringify(doc.administration)}
+          data={doc}
+          configure={(administration) => show({ ...doc, administration })}
+          close={() => show(undefined)}
+        />
+      )}
     </>
   );
 }

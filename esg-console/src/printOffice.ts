@@ -1,9 +1,33 @@
 import { strToU8, zipSync } from "fflate";
 
 export type PrintRow = [string, string, string];
+export type Administration = {
+  number: string;
+  place: string;
+  date: string;
+  signer: string;
+  role: string;
+  recipients: string;
+};
+export function dateLine(meta: Administration) {
+  const [year, month, day] = meta.date.split("-");
+  return (
+    meta.place +
+    ", ngày " +
+    day +
+    " tháng " +
+    (Number(month) > 2 ? Number(month) : month) +
+    " năm " +
+    year
+  );
+}
+export const nationalTitle = "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM";
+export const motto = "Độc lập - Tự do - Hạnh phúc";
 export type ReportPrint = {
+  administration?: Administration;
   title: string;
   company: string;
+  test: boolean;
   site: string;
   status: string;
   head: PrintRow;
@@ -63,16 +87,22 @@ function pack(
   files["[Content_Types].xml"] = strToU8(types + "</Types>");
   return zipSync(files, { level: 5 });
 }
+export function internalLabel(d: ReportPrint) {
+  return (
+    (d.test ? "DỮ LIỆU THỬ · " : "") +
+    (d.administration ? "DỰ THẢO NỘI BỘ" : "ĐỐI CHIẾU NỘI BỘ")
+  );
+}
 export function word(d: ReportPrint) {
-  const p = (v: string, size = 20, bold = false) =>
-    '<w:p><w:pPr><w:spacing w:before="55" w:after="55"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/>' +
+  const p = (v: string, size = 26, bold = false) =>
+    '<w:p><w:pPr><w:spacing w:before="55" w:after="55"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/>' +
     (bold ? "<w:b/>" : "") +
     '<w:color w:val="000000"/><w:sz w:val="' +
     size +
     '"/></w:rPr><w:t xml:space="preserve">' +
     esc(v) +
     "</w:t></w:r></w:p>";
-  const widths = [2700, 4300, 2600];
+  const widths = [2490, 4100, 2510];
   const tr = (row: PrintRow, n: number) =>
     "<w:tr>" +
     (n === 0 ? "<w:trPr><w:tblHeader/></w:trPr>" : "") +
@@ -81,29 +111,86 @@ export function word(d: ReportPrint) {
         (cell, i) =>
           '<w:tc><w:tcPr><w:tcW w:w="' +
           widths[i] +
-          '" w:type="dxa"/><w:shd w:fill="' +
-          (!n ? "EEEEEE" : n % 2 ? "FFFFFF" : "F7F7F7") +
-          '"/></w:tcPr>' +
-          p(cell, 19, !n) +
+          '" w:type="dxa"/></w:tcPr>' +
+          p(cell, 24, !n) +
           "</w:tc>",
       )
       .join("") +
     "</w:tr>";
   const file = "word/document.xml";
+  const ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+  const header =
+    '<w:hdr xmlns:w="' +
+    ns +
+    '"><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:fldSimple w:instr="PAGE"><w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:sz w:val="26"/></w:rPr><w:t>2</w:t></w:r></w:fldSimple></w:p></w:hdr>';
+  const footer =
+    '<w:ftr xmlns:w="' +
+    ns +
+    '">' +
+    p(internalLabel(d) + " · " + d.site, 20) +
+    "</w:ftr>";
+  const meta = d.administration;
+  const center = (text: string, size = 26, bold = false) =>
+    p(text, size, bold).replace("<w:pPr>", '<w:pPr><w:jc w:val="center"/>');
+  const columns = (left: string, right: string) =>
+    '<w:tbl><w:tblPr><w:tblW w:w="9100" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="3050"/><w:gridCol w:w="6050"/></w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr><w:tc>' +
+    left +
+    "</w:tc><w:tc>" +
+    right +
+    "</w:tc></w:tr></w:tbl>";
+  const masthead = meta
+    ? columns(
+        center(d.company.toUpperCase(), 24, true) +
+          center("Số: " + meta.number),
+        center(nationalTitle, 24, true) +
+          center(motto, 26, true) +
+          center(dateLine(meta)).replace("<w:rPr>", "<w:rPr><w:i/>"),
+      ) +
+      center("BÁO CÁO", 28, true) +
+      center(d.title, 28, true)
+    : p(d.company, 26, true) + p(d.title, 28, true);
+  const signature = meta
+    ? p("") +
+      columns(
+        p("Nơi nhận:", 24, true) + p(meta.recipients, 22),
+        center(meta.role.toUpperCase(), 26, true) +
+          p("") +
+          p("") +
+          center(meta.signer, 26, true),
+      )
+    : "";
   const xml =
     '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
-    p(d.company, 22, true) +
-    p(d.title, 32, true) +
+    masthead +
     p(d.site) +
-    p("ĐỐI CHIẾU NỘI BỘ · " + d.status, 19) +
-    '<w:tbl><w:tblPr><w:tblW w:w="9600" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>' +
+    p(internalLabel(d) + " · " + d.status, 24) +
+    '<w:tbl><w:tblPr><w:tblW w:w="9100" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders>' +
+    ["top", "bottom", "left", "right", "insideH", "insideV"]
+      .map(
+        (edge) => "<w:" + edge + ' w:val="single" w:sz="4" w:color="000000"/>',
+      )
+      .join("") +
+    "</w:tblBorders></w:tblPr><w:tblGrid>" +
     widths.map((w) => '<w:gridCol w:w="' + w + '"/>').join("") +
     "</w:tblGrid>" +
     [d.head, ...d.rows].map(tr).join("") +
     "</w:tbl>" +
-    p("CarbonLedger VN · Đối chiếu nội bộ", 18) +
-    '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1000" w:right="1153" w:bottom="1000" w:left="1153" w:header="480" w:footer="480" w:gutter="0"/></w:sectPr></w:body></w:document>';
-  return pack(file, { [file]: ["wordprocessingml.document.main", xml] });
+    signature +
+    '<w:sectPr xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:headerReference w:type="default" r:id="rId1"/><w:footerReference w:type="default" r:id="rId2"/><w:footerReference w:type="first" r:id="rId2"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1191" w:right="1021" w:bottom="1191" w:left="1758" w:header="480" w:footer="480" w:gutter="0"/><w:titlePg/></w:sectPr></w:body></w:document>';
+  return pack(
+    file,
+    {
+      [file]: ["wordprocessingml.document.main", xml],
+      "word/header1.xml": ["wordprocessingml.header", header],
+      "word/footer1.xml": ["wordprocessingml.footer", footer],
+    },
+    {
+      "word/_rels/document.xml.rels": rel([
+        ["header", "header1.xml"],
+        ["footer", "footer1.xml"],
+      ]),
+    },
+  );
 }
 export function excel(d: ReportPrint) {
   const ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
@@ -117,12 +204,26 @@ export function excel(d: ReportPrint) {
   const styles =
     '<styleSheet xmlns="' +
     ns +
-    '"><fonts count="2"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="11"/><color rgb="FF000000"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEEEEEE"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+    '"><fonts count="2"><font><color rgb="FF000000"/><sz val="13"/><name val="Times New Roman"/></font><font><b/><sz val="13"/><color rgb="FF000000"/><name val="Times New Roman"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="2"><border/><border>' +
+    ["left", "right", "top", "bottom"]
+      .map(
+        (edge) =>
+          "<" + edge + ' style="thin"><color rgb="FF000000"/></' + edge + ">",
+      )
+      .join("") +
+    '</border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
   const rows = [
-    [d.title],
+    [
+      d.administration
+        ? "Bảng số liệu kèm báo cáo " +
+          d.administration.number +
+          " · " +
+          d.title
+        : d.title,
+    ],
     [d.company],
     [d.site],
-    ["ĐỐI CHIẾU NỘI BỘ · " + d.status],
+    [internalLabel(d) + " · " + d.status],
     d.head,
     ...d.rows,
   ];
@@ -156,7 +257,7 @@ export function excel(d: ReportPrint) {
               24,
               ...r.map(
                 (v, c) =>
-                  18 * Math.ceil(v.length / (j < 4 ? 90 : [23, 41, 24][c])) + 6,
+                  21 * Math.ceil(v.length / (j < 4 ? 66 : [23, 41, 24][c])) + 6,
               ),
             ),
           ) +
@@ -183,7 +284,7 @@ export function excel(d: ReportPrint) {
     [1, 2, 3, 4]
       .map((n) => '<mergeCell ref="A' + n + ":C" + n + '"/>')
       .join("") +
-    '</mergeCells><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/></worksheet>';
+    '</mergeCells><pageMargins left="1.22" right="0.71" top="0.83" bottom="0.83" header="0.33" footer="0.33"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/><headerFooter differentFirst="1"><oddHeader>&amp;C&amp;"Times New Roman,Regular"&amp;13&amp;P</oddHeader><firstHeader/></headerFooter></worksheet>';
   return pack(
     file,
     {

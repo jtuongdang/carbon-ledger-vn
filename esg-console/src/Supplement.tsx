@@ -642,6 +642,7 @@ export function Supplement({ base, site, client, notify }: Context) {
                               build={() => ({
                                 title: "Kiểm kê mở rộng",
                                 company: client.name,
+                                test: !client.business,
                                 site:
                                   site.name + " · " + site.start.slice(0, 4),
                                 status:

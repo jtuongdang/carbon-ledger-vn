@@ -45,9 +45,14 @@ assert str(draft.styles["Normal"].font.color.rgb) == "000000"
 normal_fields = [x for x in draft.paragraphs if x.text.startswith(("1. Tên cơ sở:", "Tổng đã tính", "Căn cứ hệ số:"))]
 assert len(normal_fields) == 3 and all(not r.bold for x in normal_fields for r in x.runs)
 assert book["Mẫu 06"]["A1"].font.color.rgb[-6:] == "000000"
-assert book["Mẫu 06"]["A1"].fill.fgColor.rgb[-6:] == "EEEEEE"
+for sheet in book:
+    assert sheet.firstFooter.center.text == sheet.oddFooter.center.text
+    assert "DỮ LIỆU THỬ" in sheet.oddFooter.center.text
+    assert all(cell.fill.patternType is None for row in sheet for cell in row)
+assert draft.sections[0].different_first_page_header_footer
+assert draft.sections[0].left_margin.mm >= 30
 assert any("112/2026/VBHN-NĐ-BNNMT" in str(cell) for row in book["Mẫu 06"].values for cell in row)
-print("PASS form draft masthead, A4 Word, black text, regular fields, grey Excel headers and official reference")
+print("PASS form draft masthead, A4 Word, black text, regular fields, unshaded Excel cells and official reference")
 
 
 allocation=load_workbook(io.BytesIO(excel(p,True)))["Cường độ tham khảo"]

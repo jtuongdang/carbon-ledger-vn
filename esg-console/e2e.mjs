@@ -111,8 +111,8 @@ try {
     await preview.locator(".print-current").waitFor();
     await preview.getByRole("button", { name: "Trang cuối" }).click();
     assert.match(
-      await preview.locator(".print-current .print-foot").innerText(),
-      /Trang [2-9]/,
+      await preview.locator(".print-current .sheet-number").innerText(),
+      /^[2-9]/,
     );
     for (const [label, suffix] of [
       ["Word", ".docx"],
@@ -165,10 +165,16 @@ try {
     assert.equal(await preview.locator(".print-sheet:visible").count(), 2);
     assert.deepEqual(
       await preview
-        .locator(".print-sheet:visible .print-foot > span:last-child")
+        .locator(".print-sheet:visible .sheet-number")
         .allTextContents(),
-      ["Trang 1 / 4", "Trang 3 / 4"],
+      ["3"],
     );
+    for (const text of await preview
+      .locator(".print-sheet:visible .print-foot")
+      .allTextContents()) {
+      assert.match(text, /DỮ LIỆU THỬ/);
+      assert.match(text, /TRÍCH TRANG/);
+    }
     await page.emulateMedia({ media: "screen" });
     await scope.selectOption("current");
     await preview
@@ -177,8 +183,8 @@ try {
     await page.emulateMedia({ media: "print" });
     assert.equal(await preview.locator(".print-sheet:visible").count(), 1);
     assert.match(
-      await preview.locator(".print-sheet:visible .print-foot").innerText(),
-      /Trang 4/,
+      await preview.locator(".print-sheet:visible .sheet-number").innerText(),
+      /^[4-9]/,
     );
     await page.emulateMedia({ media: "screen" });
     await page.keyboard.press("Escape");

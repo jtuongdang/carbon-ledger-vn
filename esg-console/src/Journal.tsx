@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { History, ShieldCheck } from "lucide-react";
 import { request } from "./api";
 const actions: Record<string, string> = {
+  FORM_SAVE: "Lưu dự thảo",
+  FORM_ISSUE: "Ghi sổ phát hành",
+  FORM_WITHDRAW: "Thu hồi văn bản",
   ONBOARD: "Mở doanh nghiệp",
   LOCK: "Khóa kỳ",
   VERIFY: "Xác minh",

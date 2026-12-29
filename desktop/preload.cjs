@@ -8,8 +8,8 @@ ipcRenderer.on("workspace", (_event, action) => {
 
 if (process.isMainFrame && location.origin.startsWith("http://127.0.0.1:")) {
   const { contextBridge } = require("electron");
-  contextBridge.exposeInMainWorld("carbonExport", (kind, bytes) =>
-    ipcRenderer.invoke("carbon-save-report", kind, bytes),
+  contextBridge.exposeInMainWorld("carbonExport", (kind, bytes, name) =>
+    ipcRenderer.invoke("carbon-save-report", kind, bytes, name),
   );
   contextBridge.exposeInMainWorld("carbonPrinters", () =>
     ipcRenderer.invoke("carbon-list-printers"),

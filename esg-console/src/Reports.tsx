@@ -1,3 +1,5 @@
+import { readMau06 } from "./mau06";
+import { FacilityForms } from "./FacilityForms";
 import { InventoryPrintButton, PrintButton } from "./PrintPreview";
 import type { PrintRow } from "./printOffice";
 import { Pager, pagination, useCapacity } from "./Paging";
@@ -404,6 +406,7 @@ export function Reports({
               build={() => ({
                 title: "Bảng đối chiếu phát thải nội bộ",
                 company: client.name,
+                test: !client.business,
                 site: site.name + " · " + site.start.slice(0, 4),
                 status:
                   (data.run ? "Đã khóa" : "Dự thảo chưa khóa") +
@@ -481,13 +484,20 @@ export function Reports({
                 <InventoryPrintButton
                   load={async () => {
                     const document = await exportBytes("VN06_DOCX");
-                    const { readMau06 } = await import("./mau06");
                     return {
                       form: readMau06(document),
                       document,
                       workbook: () => exportBytes("VN06_XLSX"),
                     };
                   }}
+                />
+              )}
+              {manager && (
+                <FacilityForms
+                  key={root}
+                  root={root}
+                  base={base}
+                  site={site.name}
                 />
               )}
               <h3>Tệp báo cáo</h3>

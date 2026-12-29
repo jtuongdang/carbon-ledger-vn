@@ -1,7 +1,7 @@
 {
   "name": "carbonledger-vn",
   "productName": "CarbonLedger VN",
-  "version": "1.5.4",
+  "version": "1.5.5",
   "private": true,
   "main": "main.cjs",
   "scripts": {

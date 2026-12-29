@@ -22,8 +22,9 @@ function children(element: Element | undefined, tag: string) {
   );
 }
 function text(element: Element) {
-  return Array.from(element.getElementsByTagNameNS(word, "t"))
-    .map((item) => item.textContent ?? "")
+  return Array.from(element.getElementsByTagNameNS(word, "*"))
+    .filter((item) => ["t", "br"].includes(item.localName))
+    .map((item) => (item.localName === "br" ? "\n" : (item.textContent ?? "")))
     .join("");
 }
 function row(element: Element) {
@@ -50,11 +51,15 @@ export function readMau06(bytes: Uint8Array): Mau06 {
       .filter((line) => line && !/^─+$/.test(line)),
   );
   if (
-    text(number) !== "Mẫu số 06" ||
+    ![
+      "Mẫu số 06",
+      "Mẫu số 02 · Phụ lục III",
+      "Mẫu số 02 · Phụ lục IV",
+    ].includes(text(number)) ||
     header.length !== 2 ||
-    text(title) !== "BÁO CÁO"
+    !["BÁO CÁO", "KẾ HOẠCH"].includes(text(title))
   ) {
-    throw Error("Tệp này dùng bố cục Mẫu số 06 cũ. Hãy tạo dự thảo mới.");
+    throw Error("Tệp này dùng bố cục cũ. Hãy tạo dự thảo mới.");
   }
   const blocks: FormBlock[] = [];
   for (let index = 0; index < rest.length; index++) {
@@ -76,7 +81,7 @@ export function readMau06(bytes: Uint8Array): Mau06 {
     }
     const value = text(element);
     if (!value) continue;
-    if (value === "ĐẠI DIỆN CỦA CƠ SỞ") {
+    if (value === "ĐẠI DIỆN CỦA CƠ SỞ" || value === "TM. TỔ CHỨC") {
       blocks.push({ style: "signature", cells: [value, text(rest[++index])] });
       continue;
     }
@@ -92,7 +97,7 @@ export function readMau06(bytes: Uint8Array): Mau06 {
       first && first.getElementsByTagNameNS(word, "b").length
         ? text(first)
         : "";
-    const content = Array.from(value.slice(lead.length));
+    const content = Array.from(value.slice(lead.length).replace(/\s+/g, " "));
     let firstChunk = true;
     do {
       blocks.push({

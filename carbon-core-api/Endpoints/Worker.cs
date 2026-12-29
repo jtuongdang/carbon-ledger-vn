@@ -37,7 +37,16 @@ public static class Worker
                 if (job.Str("kind") == "RENDER")
                 {
                     var snapshot = await db.One($"select snapshot from calculation_runs where id={job.Id("run_id")}");
-                    job["payload"]!["snapshot"] = snapshot["snapshot"]!.DeepClone();
+                    var payload = job["payload"]!;
+                    payload["snapshot"] = snapshot["snapshot"]!.DeepClone();
+                    if (payload["form"]?["prior"] != null)
+                    {
+                        var prior = payload["form"]!.Id("prior");
+                        payload["prior"] = await db.One($"""
+                            select id as run, snapshot, encode(checksum,'hex') checksum
+                            from calculation_runs where id={prior}
+                            """);
+                    }
                 }
                 await tx.CommitAsync();
                 return Results.Ok(new { lease, job });

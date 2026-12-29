@@ -1,6 +1,6 @@
 # Đưa mã nguồn lên GitHub
 
-Repo dùng cho mã nguồn, tài liệu, ảnh dữ liệu thử và khóa công khai xác minh giấy phép. Khi bàn giao lần đầu, chủ dự án cho phép đẩy các tệp đã rà soát lên repo công khai jtuongdang/carbon-ledger-vn.
+Kho mã nguồn chỉ giữ các hướng dẫn công khai, tệp cấu hình cần thiết, khóa công khai và dữ liệu mẫu giả định đi kèm ứng dụng. Giữ tài liệu bàn giao, nhật ký kiểm thử, biên bản rà soát và ảnh chụp quá trình làm việc trên máy. Đặt tài liệu nội bộ mới trong thư mục docs/noi-bo/ để Git bỏ qua mọi định dạng.
 
 .gitignore chặn cấu hình .env và biến thể, khóa riêng và chứng thư, tệp tài khoản, giấy phép khách hàng, dữ liệu sổ, chứng từ, bản sao lưu, thư mục .native, thư viện phụ thuộc và bộ cài. Những tệp bị bỏ qua vẫn nằm trên máy. desktop/issuer.pub chứa khóa công khai và cần đi cùng mã nguồn. Khóa riêng của nhà phát hành nằm ngoài dự án.
 
@@ -25,5 +25,5 @@ gitleaks git --redact --no-banner
 
 .gitignore không tự bỏ theo dõi tệp đã commit. Nếu vô tình thêm một tệp riêng tư, bỏ khỏi index và rà soát trước khi đẩy. Nếu bí mật đã được công bố, thu hồi hoặc thay bí mật đó và xử lý lịch sử đã lộ.
 
-Hook là lớp kiểm tra cục bộ, cần bật riêng cho từng bản clone và có thể bị bỏ qua. Bộ quét không đảm bảo phát hiện mọi thông tin nhạy cảm, đặc biệt trong ảnh hoặc tài liệu nhị phân. Chỉ đưa ảnh dữ liệu mẫu đã xem lại vào docs. Không thêm chứng từ khách hàng vào repo.
+Hook là lớp kiểm tra cục bộ, cần bật riêng cho từng bản clone và có thể bị bỏ qua. Bộ quét không đảm bảo phát hiện mọi thông tin nhạy cảm, đặc biệt trong ảnh hoặc tài liệu nhị phân. Không thêm chứng từ khách hàng vào repo.
 

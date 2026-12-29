@@ -51,7 +51,6 @@ postmaster.pid
 *.docx
 *.csv
 *.tsv
-!docs/desktop/mau-noi-bo-2026.tsv
 fixtures/generated/
 
 # Installers, builds and temporary runtimes
@@ -95,3 +94,36 @@ connections/
 *.clsync.lock
 # Per-company connection files, including downloads outside connections/
 ????????-????-????-????-????????????.json
+
+# Local handoffs, audits, test records and screenshots
+.claude/
+.codex/
+screenshots/
+*.md
+*.txt
+*.rtf
+*.doc
+*.odt
+*.pages
+*.numbers
+*.ppt
+*.pptx
+*.keynote
+/*.png
+/*.jpg
+/*.jpeg
+Screenshot*.png
+!/README.md
+!/infra/migrations/README.md
+!/doc-worker/requirements.txt
+!/standalone/requirements.txt
+!/standalone/win-requirements.txt
+
+# Publish only user guides, Git safety instructions and the synthetic test fixture
+/docs/*
+!/docs/GIT-SAFETY.md
+!/docs/desktop/
+/docs/desktop/*
+!/docs/desktop/CAI-DAT.txt
+!/docs/desktop/in-mau-so-06.md
+!/docs/desktop/mau-noi-bo-2026.tsv

@@ -10,6 +10,7 @@ const base = 3;
 const migrations = [
   { version: 4, file: "004-recovery.sql" },
   { version: 5, file: "005-extension.sql" },
+  { version: 6, file: "006-forms.sql" },
 ];
 const latest = () => migrations.at(-1)?.version ?? base;
 function refuse(newer) {

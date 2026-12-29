@@ -1,0 +1,134 @@
+dialog.facility-forms {
+  width: min(1060px, 95vw);
+  height: min(660px, 91dvh);
+  padding: 0;
+  background: white;
+  border: 1px solid #99adc5;
+  border-radius: 6px;
+  color: #203851;
+}
+dialog.facility-forms[open] {
+  display: grid;
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  overflow: hidden;
+}
+.forms-title,
+.forms-bottom,
+.forms-types,
+.forms-record,
+.forms-summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 14px;
+  border-bottom: 1px solid #d3dfec;
+}
+.forms-title,
+.forms-bottom {
+  justify-content: space-between;
+  background: #edf3f9;
+}
+.forms-title {
+  font-size: 16px;
+}
+.forms-bottom {
+  border-top: 1px solid #c8d7e6;
+}
+.forms-bottom span {
+  margin-right: auto;
+}
+.forms-types {
+  flex-wrap: wrap;
+}
+.forms-types button {
+  flex: 1;
+  white-space: nowrap;
+}
+.forms-summary {
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.facility-forms button[aria-pressed="true"] {
+  background: #13599b;
+  border-color: #13599b;
+  color: white;
+}
+.forms-layout {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 255px 1fr;
+}
+.forms-menu {
+  background: #f6f9fc;
+  padding: 12px 8px;
+  border-right: 1px solid #d3dfec;
+  overflow: auto;
+}
+.forms-menu button {
+  text-align: left;
+  display: flex;
+  width: 100%;
+  white-space: normal;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  padding: 7px;
+}
+.forms-menu button span {
+  font-variant-numeric: tabular-nums;
+}
+.forms-content {
+  overflow: auto;
+  min-width: 0;
+  padding: 16px;
+}
+.forms-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+.forms-fields label {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+}
+.forms-fields input,
+.forms-fields textarea {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+.forms-fields textarea {
+  resize: vertical;
+  min-height: 70px;
+}
+.forms-content .forms-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.forms-record {
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+.forms-record span {
+  flex: 1;
+}
+.forms-record a {
+  white-space: nowrap;
+}
+.forms-content h4 {
+  margin: 16px 0 4px;
+}
+.forms-content form {
+  padding: 0;
+}
+@media (max-width: 900px) {
+  .forms-layout {
+    grid-template-columns: 210px 1fr;
+  }
+  .forms-types button {
+    flex-basis: 40%;
+  }
+}

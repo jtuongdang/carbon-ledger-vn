@@ -463,7 +463,7 @@ ipcMain.handle("carbon-print-report", async (event, settings) => {
     exporting = false;
   }
 });
-ipcMain.handle("carbon-save-report", async (event, kind, bytes) => {
+ipcMain.handle("carbon-save-report", async (event, kind, bytes, label) => {
   const window = reportWindow(event);
   if (exporting || !["pdf", "docx", "xlsx"].includes(kind))
     throw Error("Invalid export");
@@ -492,7 +492,10 @@ ipcMain.handle("carbon-save-report", async (event, kind, bytes) => {
       title: "Lưu bản in · CarbonLedger VN",
       defaultPath: join(
         app.getPath("documents"),
-        "CarbonLedger-" + new Date().toISOString().slice(0, 10) + "." + kind,
+        (typeof label === "string" && /^[A-Za-z0-9-]{1,76}$/.test(label)
+          ? label
+          : "CarbonLedger") +
+          "-" + new Date().toISOString().slice(0, 10) + "." + kind,
       ),
       filters: [{ name: kind.toUpperCase(), extensions: [kind] }],
       properties: ["createDirectory", "showOverwriteConfirmation"],
@@ -520,7 +523,7 @@ function create() {
     minWidth: 980,
     minHeight: 660,
     title: name,
-    backgroundColor: "#e7eff9",
+    backgroundColor: "#ffffff",
     show: false,
     webPreferences: {
       preload: join(__dirname, "preload.cjs"),

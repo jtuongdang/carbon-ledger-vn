@@ -113,6 +113,7 @@ export function Overview({
             build={() => ({
               title: "Tổng quan kiểm kê",
               company: client.name,
+              test: !client.business,
               site: site.name + " · " + year,
               status: site.run
                 ? "Đã khóa · Tổng " + (data.info.total ?? "—") + " tCO₂e"
@@ -295,8 +296,8 @@ export function Overview({
                 ))
               ) : (
                 <small>
-                  Kết quả chính thức của kỳ xuất hiện sau khi khóa. Xem số tạm
-                  tính trong phân hệ báo cáo.
+                  Kết quả đã khóa sẽ hiển thị tại đây. Xem số tạm tính trong
+                  phân hệ báo cáo.
                 </small>
               )}
             </div>

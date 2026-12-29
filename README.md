@@ -1,16 +1,16 @@
 # CarbonLedger VN Desktop
 
-**Bản kiểm thử nội bộ, mặc định chỉ dùng trên máy.** [Xem kiểm thử, điều kiện còn thiếu và cách nâng cấp](docs/desktop/kiem-thu-1.5.0.md). Sao lưu trước khi mở phiên bản mới. Sổ mốc 5 không mở được bằng bản 1.4.0.
+**Bản kiểm thử nội bộ, mặc định chỉ dùng trên máy.** Sao lưu trước khi mở phiên bản mới. Bản Mac 1.5.5 nâng sổ lên mốc 6. Muốn trở về 1.5.4, dùng bản sao lưu tạo trước nâng cấp.
 
-**Thử trên Mac bằng hồ sơ riêng** · Mở [Thu-noi-bo.command](Thu-noi-bo.command), chọn kỳ 2026 rồi vào **Kiểm kê mở rộng → Kết nối** để nhập [52 dòng giả định](docs/desktop/mau-noi-bo-2026.tsv). [Cách đối chiếu và gắn dịch vụ sau này](docs/desktop/kiem-thu-1.5.0.md).
+**Thử trên Mac bằng hồ sơ riêng** · Mở [Thu-noi-bo.command](Thu-noi-bo.command), chọn kỳ 2026 rồi vào **Kiểm kê mở rộng → Kết nối** để nhập [52 dòng giả định](docs/desktop/mau-noi-bo-2026.tsv).
 
-**Mac Apple Silicon, macOS 15 trở lên.** Mở [bộ cài DMG 1.5.4](desktop/release/CarbonLedger-VN-1.5.4-arm64.dmg), kéo ứng dụng vào Applications. Đã đóng gói cơ sở dữ liệu, trình đọc chứng từ và bộ tính toán. Ứng dụng chạy trên một máy và không cần Docker Desktop hoặc mạng để làm việc. Bản ký cục bộ chưa được Apple công chứng.
+**Mac Apple Silicon, macOS 15 trở lên.** Mở bộ cài DMG 1.5.5 (`CarbonLedger-VN-1.5.5-arm64.dmg`), kéo ứng dụng vào Applications. Đã đóng gói cơ sở dữ liệu, trình đọc chứng từ và bộ tính toán. Ứng dụng chạy trên một máy và không cần Docker Desktop hoặc mạng để làm việc. Bản ký cục bộ chưa được Apple công chứng.
 
+- Trong **Khóa kỳ & xuất báo cáo → Lập Mẫu 06 và 02**, quản lý HSE lập kiểm kê từng năm hoặc hai năm liên tiếp, báo cáo giảm nhẹ và kế hoạch giảm nhẹ. Chọn **Sổ phát hành** để lưu bản PDF đã ký bên ngoài và quản lý thu hồi.
 - Bản 1.5.2 chia trang danh sách theo cửa sổ và dùng biểu mẫu riêng khi thêm hoặc sửa. Bấm một dòng trong **Sổ phát thải** để mở hộp thoại chi tiết. Chọn **Xem trước & xuất** để xem bản in A4, in hoặc lưu PDF, Word, Excel.
 - [Hướng dẫn xem trước, in và xuất dự thảo Mẫu số 06](docs/desktop/in-mau-so-06.md)
-- [Cài đặt và khởi tạo](docs/desktop/CAI-DAT.txt) · [Vận hành, chuyển dữ liệu và kiểm thử](docs/desktop/Standalone.md)
-- [Phạm vi, 32 bản ghi hệ số và nghiệm thu](docs/desktop/Phases-5-14.md) · [Giao diện desktop](docs/desktop/tong-quan-1.3.1.png)
-- [Bộ cài thử Windows x64](desktop/release/CarbonLedger-VN-1.5.0-win-x64.exe) chưa ký Authenticode, cần chạy thử trên máy Windows riêng trước khi sử dụng với dữ liệu thật.
+- [Cài đặt và khởi tạo](docs/desktop/CAI-DAT.txt)
+- Bộ cài thử Windows x64 (`CarbonLedger-VN-1.5.0-win-x64.exe`) chưa ký Authenticode, cần chạy thử trên máy Windows riêng trước khi sử dụng với dữ liệu thật.
 - **Quản trị → Bảo mật tài khoản** để ghép TOTP. **Doanh nghiệp mới** tạo hồ sơ riêng và tài khoản nhập liệu. **Kiểm tra kho dữ liệu** và **Sao lưu mã hóa** cần tài khoản hse đã bật MFA.
 - Dùng **Alt+5** để mở Kiểm kê mở rộng, **⌘1–⌘4** để chuyển phân hệ, **⌘5** để xem hệ số, **⌘W** đóng thẻ, **F1** mở trợ giúp. Trên máy phát triển, chạy `./run-desktop.sh` để mở bản đóng gói.
 
@@ -51,10 +51,6 @@ docker compose ps
 
 ## Kiểm thử
 
-[Xem kết quả kiểm thử bốn giai đoạn và ảnh giao diện](docs/desktop/kiem-thu.md).
-
-Kiểm thử bản Mac theo [hướng dẫn bản độc lập](docs/desktop/Standalone.md).
-
 ### Bộ kiểm thử tích hợp
 
 Cần .NET SDK 10, Node.js 24, Python 3, Docker Compose, Chrome và hai cổng trống 15176, 15186. Từ thư mục gốc chạy
@@ -72,7 +68,7 @@ Trên bản cài trống, sau khi tạo fixtures, có thể nạp riêng ví d�
 
 Bản thử nghiệm dùng .NET 10, EF Core với truy vấn PostgreSQL tham số hóa và RLS, Redis Streams, kho MinIO có version và giữ bản bảy ngày, Python FastAPI/Tesseract, React/TypeScript. API nhận tệp qua proxy và cấp cookie phiên cục bộ. Việc thay container API có thể yêu cầu đăng nhập lại.
 
-- Các doanh nghiệp gắn nhãn “Dữ liệu thử” chỉ dùng hệ số mô phỏng. Hồ sơ doanh nghiệp tách riêng theo hướng dẫn RC. Dự thảo Mẫu 06 chừa phần thông tin pháp lý, nguồn và thuyết minh cần người phụ trách bổ sung. Cần thẩm tra nghiệp vụ độc lập trước khi sử dụng số liệu thực.
+- Các doanh nghiệp gắn nhãn “Dữ liệu thử” chỉ dùng hệ số mô phỏng. Hồ sơ doanh nghiệp tách riêng theo [hướng dẫn cài đặt](docs/desktop/CAI-DAT.txt). Dự thảo Mẫu 06 chừa phần thông tin pháp lý, nguồn và thuyết minh cần người phụ trách bổ sung. Cần thẩm tra nghiệp vụ độc lập trước khi sử dụng số liệu thực.
 - Luồng chính tính điện lưới theo vị trí và DO với tham số mẫu, có thêm vận tải tấn-km và lượng rò rỉ R32/R410A/R134a đã xác định. Market-based mới có hàm tính và bài thử. Bảng CBAM thử nghiệm phân bổ phát thải trực tiếp cho nhiều sản phẩm, cộng tiền chất khai báo theo sản phẩm. Trình đọc hỗ trợ cấu trúc hóa đơn thử, chữ ký XML chưa được xác thực.
 - Hạ tầng ngoài phạm vi bản thử gồm OIDC/MFA, quét mã độc, quản trị hệ số thật, lưu chữ ký bên ngoài hệ thống, sao lưu liên vùng và chuyển đổi dự phòng. ZIP dùng HMAC với khóa cục bộ. Bài khôi phục kiểm tra PostgreSQL và tham chiếu phiên bản MinIO. Gói ZIP giới hạn khoảng 64 MB dữ liệu nén.
-- Xem [thiết kế tổng thể](PHASE-0-TDD.md) và [DDL cơ sở](phase-0-schema.sql) cho các yêu cầu mở rộng.
+- Xem [DDL cơ sở](phase-0-schema.sql) cho các yêu cầu mở rộng.

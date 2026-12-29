@@ -56,11 +56,12 @@ public static class ExtensionExport
         if(s.Length>0 && "=+-@".Contains(s[0]))value="'"+value;
         return "\""+value.Replace("\"","\"\"")+"\"";
     }
-    public static byte[] Export(JsonNode version){
+    public static byte[] Export(JsonNode version, string label){
         var snapshot=version["snapshot"]!;
         var report=snapshot["report"]!.Deserialize<Summary>()!;
         var b=new StringBuilder("\uFEFF");
         void Row(params string[] values)=>b.AppendLine(string.Join(",",values.Select(CsvField)));
+        Row("Phân loại", label);
         Row("Cơ sở",snapshot["core"]!.Str("facility"),"Năm",snapshot["core"]!.Str("year"));
         Row("Phiên bản",version.Str("revision"),"Trạng thái",version.Str("state"),"SHA-256",version.Str("digest"));
         Row("Sổ gốc đã khóa (tCO2e)",snapshot["core"]!.Str("total"),"SHA-256",snapshot["core"]!.Str("checksum"));
@@ -88,8 +89,12 @@ public static class ExtensionExport
             Require(current["revision"]!.GetValue<int>()==revision,"NOT_FOUND",404);
             ExtensionsApi.Verify(current);
             var filename="CarbonLedger-"+period.ToString("N")+"-v"+revision;
-            if(format=="csv")return Results.File(Export(current),"text/csv; charset=utf-8",filename+".csv");
-            if(format=="json")return Results.File(Encoding.UTF8.GetBytes(Json(current)),"application/json",filename+".json");
+            var label = Identity.Business(db.Org) ? "ĐỐI CHIẾU NỘI BỘ" : "DỮ LIỆU THỬ · ĐỐI CHIẾU NỘI BỘ";
+            if(format=="csv")return Results.File(Export(current,label),"text/csv; charset=utf-8",filename+".csv");
+            if(format=="json"){
+                current["classification"]=label;
+                return Results.File(Encoding.UTF8.GetBytes(Json(current)),"application/json",filename+".json");
+            }
             Require(format=="cbam"&&current.Str("state")=="ACCEPTED","REVIEW_REQUIRED",409);
             var core=current["snapshot"]!["core"]!;
             var goods=current["snapshot"]!["report"]!["goods"]!.Deserialize<Good[]>()!;

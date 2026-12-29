@@ -200,6 +200,7 @@ export function Ledger({
         <input
           id="search"
           placeholder="Hóa đơn, nguồn, tệp…"
+          maxLength={100}
           value={filter}
           onChange={(e) => {
             change(e.target.value);
@@ -394,13 +395,25 @@ export function Ledger({
               build={() => ({
                 title: "Sổ phát thải",
                 company: client.name,
+                test: !client.business,
                 site: site.name + " · " + site.start.slice(0, 4),
                 status:
                   (site.run ? "Đã khóa" : "Đang lập") +
                   " · " +
                   rows.length +
                   " hoạt động theo bộ lọc" +
-                  (line ? " · " + line : ""),
+                  [
+                    line,
+                    month,
+                    scope && "Scope " + scope,
+                    category,
+                    qualityNames[quality],
+                    state,
+                    filter && "Tìm “" + filter + "”",
+                  ]
+                    .filter(Boolean)
+                    .map((value) => " · " + value)
+                    .join(""),
                 head: [
                   "Ngày · Hóa đơn",
                   "Nguồn · Số lượng",
