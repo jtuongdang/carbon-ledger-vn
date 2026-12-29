@@ -1,0 +1,279 @@
+THIRD-PARTY NOTICES
+CarbonLedger VN
+
+CarbonLedger VN uses the third-party components listed below. Each one stays
+under its own license, which applies instead of the license in the LICENSE file.
+The license names come from the package registries and were checked on
+30 December 2026. If this list and a component's own license differ, the
+component's own license applies.
+
+The list covers components this repository uses directly. Packaged desktop
+builds include further components and carry their license texts in the Notices
+folder of the application.
+
+==============================================================================
+PLEASE READ FIRST
+==============================================================================
+
+PyMuPDF is licensed under AGPL-3.0, or under a commercial license from Artifex.
+It is used only by the older Docker setup in doc-worker and by the tool that
+creates sample files. The packaged desktop app does not include it. Read its
+terms before you distribute the Docker setup or offer it as a service:
+
+    https://pymupdf.readthedocs.io/en/latest/about.html
+
+==============================================================================
+RUNTIME AND SERVICES
+==============================================================================
+
+PostgreSQL 16
+    License: PostgreSQL License
+    Source:  https://www.postgresql.org/about/licence/
+
+.NET 10
+    License: MIT
+    Source:  https://github.com/dotnet/runtime/blob/main/LICENSE.TXT
+
+Chromium, included with Electron
+    License: BSD-3-Clause and others
+    Source:  https://www.chromium.org/chromium-os/licensing/
+
+Redis 7 (Docker setup only)
+    License: BSD-3-Clause up to 7.2; RSALv2 or SSPLv1 from 7.4
+    Source:  https://redis.io/legal/licenses/
+
+MinIO (Docker setup only, run as a separate server)
+    License: AGPL-3.0
+    Source:  https://github.com/minio/minio/blob/master/LICENSE
+
+==============================================================================
+LIBRARIES AND BUILD TOOLS
+==============================================================================
+
+AWSSDK.S3 3.7.414.3
+    License: Apache-2.0
+    Source:  https://www.nuget.org/packages/AWSSDK.S3
+
+Npgsql.EntityFrameworkCore.PostgreSQL 10.0.2
+    License: PostgreSQL
+    Source:  https://www.nuget.org/packages/Npgsql.EntityFrameworkCore.PostgreSQL
+
+Otp.NET 1.4.1
+    License: MIT
+    Source:  https://www.nuget.org/packages/Otp.NET
+
+StackExchange.Redis 2.8.31
+    License: MIT
+    Source:  https://www.nuget.org/packages/StackExchange.Redis
+
+altgraph 0.17.5
+    License: MIT
+    Source:  https://pypi.org/project/altgraph
+
+anyio 4.16.0
+    License: MIT
+    Source:  https://pypi.org/project/anyio
+
+certifi 2026.11.20
+    License: MPL-2.0
+    Source:  https://pypi.org/project/certifi
+
+defusedxml 0.7.1
+    License: PSF-2.0
+    Source:  https://pypi.org/project/defusedxml
+
+et_xmlfile 2.0.0
+    License: MIT
+    Source:  https://pypi.org/project/et_xmlfile
+
+fastapi 0.121.2
+    License: MIT
+    Source:  https://pypi.org/project/fastapi
+
+h11 0.16.0
+    License: MIT
+    Source:  https://pypi.org/project/h11
+
+httpcore 1.0.9
+    License: BSD-3-Clause
+    Source:  https://pypi.org/project/httpcore
+
+httpx 0.28.1
+    License: BSD-3-Clause
+    Source:  https://pypi.org/project/httpx
+
+idna 3.22
+    License: BSD-3-Clause
+    Source:  https://pypi.org/project/idna
+
+lxml 6.2.1
+    License: BSD-3-Clause
+    Source:  https://pypi.org/project/lxml
+
+macholib 1.16.4
+    License: MIT
+    Source:  https://pypi.org/project/macholib
+
+openpyxl 3.1.5
+    License: MIT
+    Source:  https://pypi.org/project/openpyxl
+
+packaging 26.4
+    License: Apache-2.0 OR BSD-2-Clause
+    Source:  https://pypi.org/project/packaging
+
+Pillow 12.2.0
+    License: MIT-CMU
+    Source:  https://pypi.org/project/Pillow
+
+pyinstaller 6.22.3
+    License: GPL-2.0 with an exception for the programs it packages
+    Source:  https://pypi.org/project/pyinstaller
+
+pyinstaller-hooks-contrib 2026.11
+    License: Apache-2.0
+    Source:  https://pypi.org/project/pyinstaller-hooks-contrib
+
+pymupdf 1.26.6
+    License: AGPL-3.0 or Artifex commercial license
+    Source:  https://pypi.org/project/pymupdf
+
+pypdfium2 5.9.0
+    License: BSD-3-Clause, Apache-2.0, dependency licenses
+    Source:  https://pypi.org/project/pypdfium2
+
+pytesseract 0.3.13
+    License: Apache-2.0
+    Source:  https://pypi.org/project/pytesseract
+
+python-docx 1.2.0
+    License: MIT
+    Source:  https://pypi.org/project/python-docx
+
+redis 6.4.0
+    License: MIT
+    Source:  https://pypi.org/project/redis
+
+setuptools 84.2.1
+    License: MIT
+    Source:  https://pypi.org/project/setuptools
+
+typing_extensions 4.16.0
+    License: PSF-2.0
+    Source:  https://pypi.org/project/typing_extensions
+
+uvicorn 0.38.0
+    License: BSD-3-Clause
+    Source:  https://pypi.org/project/uvicorn
+
+winrt-runtime 4.2.1
+    License: MIT
+    Source:  https://pypi.org/project/winrt-runtime
+
+winrt-Windows.Foundation 4!10.0.28000.3231
+    License: MIT
+    Source:  https://pypi.org/project/winrt-Windows.Foundation
+
+winrt-Windows.Foundation.Collections 4!10.0.28000.3231
+    License: MIT
+    Source:  https://pypi.org/project/winrt-Windows.Foundation.Collections
+
+winrt-Windows.Globalization 4!10.0.28000.3231
+    License: MIT
+    Source:  https://pypi.org/project/winrt-Windows.Globalization
+
+winrt-Windows.Graphics 4!10.0.28000.3231
+    License: MIT
+    Source:  https://pypi.org/project/winrt-Windows.Graphics
+
+winrt-Windows.Graphics.DirectX 4!10.0.28000.3231
+    License: MIT
+    Source:  https://pypi.org/project/winrt-Windows.Graphics.DirectX
+
+winrt-Windows.Graphics.DirectX.Direct3D11 4!10.0.28000.3231
+    License: MIT
+    Source:  https://pypi.org/project/winrt-Windows.Graphics.DirectX.Direct3D11
+
+winrt-Windows.Graphics.Imaging 4!10.0.28000.3231
+    License: MIT
+    Source:  https://pypi.org/project/winrt-Windows.Graphics.Imaging
+
+winrt-Windows.Media 4!10.0.28000.3231
+    License: MIT
+    Source:  https://pypi.org/project/winrt-Windows.Media
+
+winrt-Windows.Media.Ocr 4!10.0.28000.3231
+    License: MIT
+    Source:  https://pypi.org/project/winrt-Windows.Media.Ocr
+
+winrt-Windows.Storage 4!10.0.28000.3231
+    License: MIT
+    Source:  https://pypi.org/project/winrt-Windows.Storage
+
+winrt-Windows.Storage.Streams 4!10.0.28000.3231
+    License: MIT
+    Source:  https://pypi.org/project/winrt-Windows.Storage.Streams
+
+winrt-Windows.System 4!10.0.28000.3231
+    License: MIT
+    Source:  https://pypi.org/project/winrt-Windows.System
+
+@electron/packager 20.3.1
+    License: BSD-2-Clause
+    Source:  https://www.npmjs.com/package/@electron/packager
+
+@fontsource-variable/inter ^6.0.1
+    License: OFL-1.1
+    Source:  https://www.npmjs.com/package/@fontsource-variable/inter
+
+@types/react ^19.2.0
+    License: MIT
+    Source:  https://www.npmjs.com/package/@types/react
+
+@types/react-dom ^19.2.0
+    License: MIT
+    Source:  https://www.npmjs.com/package/@types/react-dom
+
+electron 45.8.2
+    License: MIT
+    Source:  https://www.npmjs.com/package/electron
+
+fflate ^0.7.5
+    License: MIT
+    Source:  https://www.npmjs.com/package/fflate
+
+lucide-react ^0.562.0
+    License: ISC
+    Source:  https://www.npmjs.com/package/lucide-react
+
+pdfjs-dist ^6.2.108
+    License: Apache-2.0
+    Source:  https://www.npmjs.com/package/pdfjs-dist
+
+playwright ^1.56.0
+    License: Apache-2.0
+    Source:  https://www.npmjs.com/package/playwright
+
+prettier ^3.6.2
+    License: MIT
+    Source:  https://www.npmjs.com/package/prettier
+
+react ^19.2.0
+    License: MIT
+    Source:  https://www.npmjs.com/package/react
+
+react-dom ^19.2.0
+    License: MIT
+    Source:  https://www.npmjs.com/package/react-dom
+
+read-excel-file ^5.8.8
+    License: MIT
+    Source:  https://www.npmjs.com/package/read-excel-file
+
+typescript ^5.9.3
+    License: Apache-2.0
+    Source:  https://www.npmjs.com/package/typescript
+
+vite ^7.3.0
+    License: MIT
+    Source:  https://www.npmjs.com/package/vite
