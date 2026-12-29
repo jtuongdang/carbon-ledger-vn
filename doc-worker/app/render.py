@@ -10,6 +10,9 @@ from datetime import date
 from decimal import Decimal, localcontext
 
 from docx import Document
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
 from docx.shared import Pt, RGBColor, Mm
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment
@@ -79,6 +82,8 @@ def monthly(report):
 
 
 MISSING = "Chưa khai báo · cơ sở bổ sung trước khi nộp"
+FORM_SOURCE = "Mẫu số 06, Phụ lục II Nghị định 06/2022/NĐ-CP, đối chiếu Văn bản hợp nhất 112/2026/VBHN-NĐ-BNNMT."
+DRAFT = "DỰ THẢO · CHƯA PHÊ DUYỆT ĐỂ NỘP"
 
 
 def notes(report):
@@ -190,6 +195,92 @@ def sections(source, report, *, spreadsheet=False):
 
 
 def word(payload):
+    if payload.get("template") == "vn1":
+        return legacy_word(payload)
+    source = payload["snapshot"]["input"]
+    report = payload["snapshot"]["report"]
+    doc = Document()
+    doc.core_properties.title = "Dự thảo Mẫu số 06 — Kết quả kiểm kê khí nhà kính"
+    doc.core_properties.author = "CarbonLedger VN"
+    section = doc.sections[0]
+    section.page_height, section.page_width = Mm(297), Mm(210)
+    section.left_margin, section.right_margin = Mm(28), Mm(18)
+    section.top_margin, section.bottom_margin = Mm(18), Mm(20)
+    section.footer_distance = Mm(9)
+    for name, size in (("Normal", 13), ("Heading 1", 13), ("Heading 2", 13), ("Footer", 10)):
+        style = doc.styles[name]
+        style.font.name = "Times New Roman"
+        style.font.size = Pt(size)
+        style.font.color.rgb = RGBColor(0, 0, 0)
+        fonts = style.element.get_or_add_rPr().rFonts
+        for attribute in ("asciiTheme", "hAnsiTheme", "eastAsiaTheme", "cstheme"):
+            fonts.attrib.pop(qn("w:" + attribute), None)
+        style.paragraph_format.space_after = Pt(5)
+        style.paragraph_format.space_before = Pt(0)
+        style.paragraph_format.line_spacing = 1.14
+    footer = section.footer.paragraphs[0]
+    footer.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    footer.add_run(DRAFT + "    ")
+    page = OxmlElement("w:fldSimple")
+    page.set(qn("w:instr"), "PAGE")
+    footer._p.append(page)
+
+    number = doc.add_paragraph("Mẫu số 06")
+    number.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    number.runs[0].bold = True
+    number.paragraph_format.keep_with_next = True
+    identity = doc.add_table(rows=1, cols=2)
+    identity.autofit = False
+    identity.columns[0].width, identity.columns[1].width = Mm(58), Mm(106)
+    identity.cell(0, 0).width, identity.cell(0, 1).width = Mm(58), Mm(106)
+    for index, lines in enumerate(((source["facility"].upper(),), (
+        "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM",
+        "Độc lập - Tự do - Hạnh phúc",
+    ))):
+        cell = identity.cell(0, index)
+        for line_number, line in enumerate(lines):
+            par = cell.paragraphs[0] if line_number == 0 else cell.add_paragraph()
+            par.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            par.add_run(line).bold = True
+        rule = cell.add_paragraph()
+        rule.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        rule.add_run("────────────")
+    title = doc.add_paragraph("BÁO CÁO")
+    title.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    title.paragraph_format.space_before = Pt(10)
+    title.paragraph_format.keep_with_next = True
+    title.runs[0].bold = True
+    subtitle = doc.add_paragraph("Kết quả kiểm kê khí nhà kính cho năm " + source["start"][:4])
+    subtitle.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    subtitle.paragraph_format.keep_with_next = True
+    subtitle.runs[0].bold = True
+    note = doc.add_paragraph(DRAFT + " · " + inventory_label(source))
+    note.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    note.runs[0].font.size = Pt(11)
+
+    for heading, fields in sections(source, report):
+        doc.add_heading(heading, level=1)
+        for label, value in fields:
+            paragraph = doc.add_paragraph()
+            paragraph.add_run(label + ": " + str(value))
+
+    signature = doc.add_paragraph("ĐẠI DIỆN CỦA CƠ SỞ")
+    signature.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    signature.paragraph_format.space_before = Pt(12)
+    signature.paragraph_format.space_after = Pt(40)
+    signature.paragraph_format.keep_with_next = True
+    signature.runs[0].bold = True
+    signer = doc.add_paragraph()
+    signer.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    add_word_appendices(doc, payload)
+    source_note = doc.add_paragraph(FORM_SOURCE)
+    source_note.runs[0].font.size = Pt(10)
+    output = io.BytesIO()
+    doc.save(output)
+    return output.getvalue()
+
+
+def legacy_word(payload):
     source = payload["snapshot"]["input"]
     report = payload["snapshot"]["report"]
     doc = Document()
@@ -231,26 +322,57 @@ def word(payload):
         paragraph = doc.add_paragraph()
         paragraph.alignment = 2
         paragraph.add_run(line).bold = bold
-    doc.add_page_break()
-    doc.add_heading("Phụ lục số liệu hoạt động", 1)
-    table = doc.add_table(rows=0, cols=4)
-    table.style = "Light Shading Accent 1"
-    for row in activities(source):
-        for cell, value in zip(table.add_row().cells, row[:4]):
-            cell.text = str(value)
-    doc.add_page_break()
-    doc.add_heading("Đối chiếu theo tháng · tCO₂e", 1)
-    doc.add_paragraph("Phân bổ theo ngày trong khoảng hiệu lực của từng bút toán. Các tháng không có bút toán được bỏ trống.")
-    months = doc.add_table(rows=0, cols=5)
-    months.style = "Light Shading Accent 1"
-    for row in monthly(report):
-        for cell, v in zip(months.add_row().cells, row):
-            cell.text = str(v)
-    doc.add_paragraph("Mã lần khóa · " + payload["run"])
-    doc.add_paragraph("SHA-256 · " + payload["checksum"])
+    add_word_appendices(doc, payload)
     output = io.BytesIO()
     doc.save(output)
     return output.getvalue()
+
+
+def add_word_appendices(doc, payload):
+    source = payload["snapshot"]["input"]
+    report = payload["snapshot"]["report"]
+    doc.add_page_break()
+    doc.add_heading("Phụ lục số liệu hoạt động", 1)
+    legacy = payload.get("template") == "vn1"
+
+    def annex_table(data, widths, precision_columns=()):
+        table = doc.add_table(rows=0, cols=len(widths))
+        table.style = "Light Shading Accent 1" if legacy else "Table Grid"
+        if not legacy:
+            table.autofit = False
+            for col, width in zip(table.columns, widths):
+                col.width = Mm(width)
+        for index, values in enumerate(data):
+            row = table.add_row()
+            if not index and not legacy:
+                row._tr.get_or_add_trPr().append(OxmlElement("w:tblHeader"))
+            for n, (cell, value) in enumerate(zip(row.cells, values)):
+                if legacy:
+                    cell.text = str(value)
+                    continue
+                cell.width = Mm(widths[n])
+                if index and n in precision_columns and value is not None:
+                    value = format(Decimal(str(value)), "f")
+                    if "." in value:
+                        value = value.rstrip("0").rstrip(".")
+                par = cell.paragraphs[0]
+                par.paragraph_format.space_before = Pt(1)
+                par.paragraph_format.space_after = Pt(1)
+                run = par.add_run(str(value))
+                run.font.size = Pt(11)
+                run.bold = index == 0
+
+    annex_table((row[:4] for row in activities(source)), (49, 32, 57, 26), (2,))
+    if legacy:
+        doc.add_page_break()
+    title = doc.add_heading("Đối chiếu theo tháng · tCO₂e", 1)
+    if not legacy:
+        title.paragraph_format.space_before = Pt(10)
+    desc = doc.add_paragraph("Phân bổ theo ngày trong khoảng hiệu lực của từng bút toán. Các tháng không có bút toán được bỏ trống.")
+    desc.paragraph_format.keep_with_next = True
+    annex_table(monthly(report), (28, 34, 34, 34, 34), (1, 2, 3, 4))
+    doc.add_paragraph("Mã lần khóa · " + payload["run"])
+    doc.add_paragraph("SHA-256 · " + payload["checksum"])
 
 
 def activities(source):
@@ -319,6 +441,7 @@ def excel(payload, cbam=False):
     report = payload["snapshot"]["report"]
     wb = Workbook()
     wb.remove(wb.active)
+    legacy = payload.get("template") == "vn1"
 
     def sheet(title, rows):
         ws = wb.create_sheet(title)
@@ -334,8 +457,8 @@ def excel(payload, cbam=False):
                     isinstance(ws.cell(c.row, 1).value, str)
                     and ws.cell(c.row, 1).value.startswith(("I. ", "II. ", "III. "))
                 ):
-                    c.fill = PatternFill("solid", fgColor="12574B")
-                    c.font = Font(bold=True, color="FFFFFF")
+                    c.fill = PatternFill("solid", fgColor="12574B" if legacy else "EEEEEE")
+                    c.font = Font(name="Arial", size=11, bold=True, color="FFFFFF" if legacy else "000000")
         ws.freeze_panes = "A2"
         ws.sheet_view.showGridLines = False
         ws.print_title_rows = "1:1"
@@ -355,7 +478,7 @@ def excel(payload, cbam=False):
                 width = ws.column_dimensions[c.column_letter].width
                 lines = max(lines, 1 + int(len(str(c.value)) * 1.18 / max(width-2,1)))
                 if c.row != 1 and not c.font.bold:
-                    c.font = Font(name="Arial", size=11, color="18364E")
+                    c.font = Font(name="Arial", size=11, color="18364E" if legacy else "000000")
                 if c.data_type == "n" and c.value is not None:
                     c.number_format = '#,##0.############'
             ws.row_dimensions[row[0].row].height = max(26 if row[0].row > 1 else 32, lines*17)
@@ -423,6 +546,12 @@ def excel(payload, cbam=False):
         )
     else:
         summary = [["Mẫu 06 · DỰ THẢO", inventory_label(source)]]
+        if not legacy:
+            summary.extend([
+                ["Mục đích", "Bảng số liệu đối chiếu kèm dự thảo Word."],
+                ["Căn cứ biểu mẫu", FORM_SOURCE],
+                ["Trạng thái", DRAFT],
+            ])
         for heading, lines in sections(source, report, spreadsheet=True):
             summary.append([heading, ""])
             summary.extend(lines)
@@ -518,6 +647,7 @@ def pack(payload, fetch):
 
 def render(payload, fetch):
     kind = payload["kind"]
+    payload = {**payload, "template": payload.get("template", "vn1")}
     if kind == "VN06_DOCX":
         data = word(payload)
     elif kind in ("VN06_XLSX", "CBAM_XLSX"):

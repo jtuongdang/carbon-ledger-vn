@@ -5,6 +5,7 @@ const {
   dialog,
   session,
   safeStorage,
+  ipcMain,
   powerMonitor,
 } = require("electron");
 const { join } = require("node:path");
@@ -400,66 +401,118 @@ function installMenu() {
 // Only a trusted main window may ask the user to save a report.
 // The renderer cannot supply a destination on the user's filesystem.
 let exporting = false;
-require("electron").ipcMain.handle(
-  "carbon-save-report",
-  async (event, kind, bytes) => {
+function reportWindow(event) {
+  if (
+    !win ||
+    !service ||
+    !event.senderFrame ||
+    event.sender !== win.webContents ||
+    event.senderFrame !== win.webContents.mainFrame ||
+    new URL(event.senderFrame.url).origin !== origin
+  )
+    throw Error("Invalid report request");
+  return win;
+}
+ipcMain.handle("carbon-list-printers", async (event) => {
+  const window = reportWindow(event);
+  return (await window.webContents.getPrintersAsync()).map(
+    ({ name, displayName, isDefault }) => ({ name, displayName, isDefault }),
+  );
+});
+ipcMain.handle("carbon-print-report", async (event, settings) => {
+  const window = reportWindow(event);
+  if (
+    exporting ||
+    typeof settings?.deviceName !== "string" ||
+    settings.deviceName.length > 512 ||
+    !Number.isInteger(settings.copies) ||
+    settings.copies < 1 ||
+    settings.copies > 99 ||
+    typeof settings.duplex !== "boolean"
+  )
+    throw Error("Invalid print settings");
+  exporting = true;
+  try {
     if (
-      !win ||
-      !service ||
-      exporting ||
-      event.sender !== win.webContents ||
-      event.senderFrame !== win.webContents.mainFrame ||
-      new URL(event.senderFrame.url).origin !== origin ||
-      !["pdf", "docx", "xlsx"].includes(kind)
+      settings.deviceName &&
+      !(await window.webContents.getPrintersAsync()).some(
+        (p) => p.name === settings.deviceName,
+      )
     )
-      throw Error("Invalid export");
-    if (
-      kind !== "pdf" &&
-      (!(bytes instanceof Uint8Array) ||
-        bytes.length > 64000000 ||
-        bytes[0] !== 80 ||
-        bytes[1] !== 75 ||
-        bytes[2] !== 3 ||
-        bytes[3] !== 4)
-    )
-      throw Error("Invalid Office document");
-    exporting = true;
+      throw Error("Printer unavailable");
+    return await new Promise((resolve, reject) => {
+      window.webContents.print(
+        {
+          silent: false,
+          color: false,
+          pageSize: "A4",
+          printBackground: true,
+          margins: { marginType: "none" },
+          copies: settings.copies,
+          duplexMode: settings.duplex ? "longEdge" : "simplex",
+          ...(settings.deviceName ? { deviceName: settings.deviceName } : {}),
+        },
+        (success, reason) => {
+          if (success) resolve("printed");
+          else if (/cancel/i.test(reason || "")) resolve("cancelled");
+          else reject(Error("Unable to print"));
+        },
+      );
+    });
+  } finally {
+    exporting = false;
+  }
+});
+ipcMain.handle("carbon-save-report", async (event, kind, bytes) => {
+  const window = reportWindow(event);
+  if (exporting || !["pdf", "docx", "xlsx"].includes(kind))
+    throw Error("Invalid export");
+  if (
+    kind !== "pdf" &&
+    (!(bytes instanceof Uint8Array) ||
+      bytes.length > 64000000 ||
+      bytes[0] !== 80 ||
+      bytes[1] !== 75 ||
+      bytes[2] !== 3 ||
+      bytes[3] !== 4)
+  )
+    throw Error("Invalid Office document");
+  exporting = true;
+  try {
+    const content =
+      kind === "pdf"
+        ? await window.webContents.printToPDF({
+            printBackground: true,
+            preferCSSPageSize: true,
+            pageSize: "A4",
+            margins: { top: 0, bottom: 0, left: 0, right: 0 },
+          })
+        : bytes;
+    const choice = await dialog.showSaveDialog(window, {
+      title: "Lưu bản in · CarbonLedger VN",
+      defaultPath: join(
+        app.getPath("documents"),
+        "CarbonLedger-" + new Date().toISOString().slice(0, 10) + "." + kind,
+      ),
+      filters: [{ name: kind.toUpperCase(), extensions: [kind] }],
+      properties: ["createDirectory", "showOverwriteConfirmation"],
+    });
+    if (choice.canceled || !choice.filePath) return false;
+    if (!choice.filePath.toLowerCase().endsWith("." + kind))
+      throw Error("Invalid extension");
+    const tmp =
+      choice.filePath + "." + require("node:crypto").randomUUID() + ".tmp";
     try {
-      const content =
-        kind === "pdf"
-          ? await win.webContents.printToPDF({
-              printBackground: true,
-              preferCSSPageSize: true,
-              pageSize: "A4",
-              margins: { top: 0, bottom: 0, left: 0, right: 0 },
-            })
-          : bytes;
-      const choice = await dialog.showSaveDialog(win, {
-        title: "Lưu bản in · CarbonLedger VN",
-        defaultPath: join(
-          app.getPath("documents"),
-          "CarbonLedger-" + new Date().toISOString().slice(0, 10) + "." + kind,
-        ),
-        filters: [{ name: kind.toUpperCase(), extensions: [kind] }],
-        properties: ["createDirectory", "showOverwriteConfirmation"],
-      });
-      if (choice.canceled || !choice.filePath) return false;
-      if (!choice.filePath.toLowerCase().endsWith("." + kind))
-        throw Error("Invalid extension");
-      const tmp =
-        choice.filePath + "." + require("node:crypto").randomUUID() + ".tmp";
-      try {
-        await fs.promises.writeFile(tmp, content, { flag: "wx", mode: 0o600 });
-        await fs.promises.rename(tmp, choice.filePath);
-      } finally {
-        await fs.promises.unlink(tmp).catch(() => {});
-      }
-      return true;
+      await fs.promises.writeFile(tmp, content, { flag: "wx", mode: 0o600 });
+      await fs.promises.rename(tmp, choice.filePath);
     } finally {
-      exporting = false;
+      await fs.promises.unlink(tmp).catch(() => {});
     }
-  },
-);
+    return true;
+  } finally {
+    exporting = false;
+  }
+});
 function create() {
   win = new BrowserWindow({
     width: 1440,

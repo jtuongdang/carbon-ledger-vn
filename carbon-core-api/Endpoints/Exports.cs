@@ -7,6 +7,8 @@ public static class Exports
         ["CBAM_XLSX"] = "xlsx",
         ["EVIDENCE_ZIP"] = "zip"
     };
+    const string PreviousTemplate = "vn1";
+    const string InventoryTemplate = "vn2";
     static readonly Guid Auditor = Guid.Parse("30000000-0000-0000-0000-000000000004");
     public record Options(string Kind);
     public record Permission(Guid Subject, int Hours, bool AllowOriginal);
@@ -17,12 +19,14 @@ public static class Exports
         var hash = SHA256.HashData(bytes);
         Require(bytes.AsSpan().StartsWith("PK"u8) && Hex(hash) == body.Str("hash"), "BAD_ARTIFACT");
         var run = job.Id("run_id");
-        var kind = job["payload"]!.Str("kind");
+        var payload = job["payload"]!;
+        var kind = payload.Str("kind");
+        var template = payload["template"]?.GetValue<string>() ?? PreviousTemplate;
         var key = $"{db.Org}/exports/{run}/{job.Id()}.{Formats[kind]}";
         var version = await store.Put(key, bytes);
         await db.Exec($"""
             insert into report_exports(org_id,id,run_id,kind,template_version,options_hash,object_key,version_id,sha256,created_by)
-            values({db.Org},{job.Id()},{run},{kind},'vn1',{Hash(kind)},{key},{version},{hash},{job.Id("requested_by")})
+            values({db.Org},{job.Id()},{run},{kind},{template},{Hash(kind)},{key},{version},{hash},{job.Id("requested_by")})
             """);
     }
 
@@ -35,16 +39,25 @@ public static class Exports
             Require(body.Kind != null && Formats.ContainsKey(body.Kind), "FORMAT");
             var run = await db.One($"select snapshot,encode(checksum,'hex') checksum from calculation_runs where id={id}");
             if (body.Kind == "CBAM_XLSX") Require(run["snapshot"]!["report"]!["allocations"]!.AsArray().Count > 0, "CBAM_INPUT");
-            var existing = await db.Rows($"select id,status from jobs where run_id={id} and payload->>'kind'={body.Kind}");
+            var template = InventoryTemplate;
+            await db.Lock();
+            var existing = await db.Rows($"""
+                select id,status from jobs
+                where run_id={id} and payload->>'kind'={body.Kind}
+                    and coalesce(payload->>'template',{PreviousTemplate})={template}
+                """);
             if (existing.Count > 0) return Results.Ok(existing[0]);
             var job = Guid.NewGuid();
-            await db.Enqueue(job, "RENDER", null, id, new { kind = body.Kind, run = id, checksum = run.Str("checksum") });
-            await db.Audit("EXPORT_REQUEST", id, body.Kind!, new { job });
+            await db.Enqueue(job, "RENDER", null, id, new { kind = body.Kind, template, run = id, checksum = run.Str("checksum") });
+            await db.Audit("EXPORT_REQUEST", id, body.Kind!, new { job, template });
             return Results.Json(new { id = job, status = "READY" }, statusCode: 202);
         });
         api.MapGet("/runs/{id:guid}/exports", (Guid id, LedgerDb db) => db.Rows($"""
-            select j.id,j.status,j.payload->>'kind' kind,encode(e.sha256,'hex') hash,j.result->>'error' error
+            select j.id,j.status,j.payload->>'kind' kind,encode(e.sha256,'hex') hash,j.result->>'error' error,
+                   coalesce(e.template_version,j.payload->>'template',{PreviousTemplate}) template,
+                   coalesce(j.payload->>'template',{PreviousTemplate})={InventoryTemplate} as current
             from jobs j left join report_exports e on j.id=e.id where j.run_id={id}
+            order by e.created_at desc nulls last,j.due_at desc
             """));
         api.MapGet("/exports/{id:guid}", async (Guid id, LedgerDb db, Objects store) =>
         {
@@ -52,7 +65,13 @@ public static class Exports
             var file = await db.One($"select *,encode(sha256,'hex') hash from report_exports where id={id}");
             await db.Audit("DOWNLOAD_EXPORT", id, "Report", new { });
             var kind = file.Str("kind");
-            return Results.File(await store.Read(file), "application/octet-stream", $"{kind}-{id}.{Formats[kind]}");
+            var filename = kind switch {
+                "VN06_DOCX" => "Mau-06-Du-thao",
+                "VN06_XLSX" => "Mau-06-So-lieu-doi-chieu",
+                "CBAM_XLSX" => "CBAM-Doi-chieu-noi-bo",
+                _ => "Goi-bang-chung"
+            };
+            return Results.File(await store.Read(file), "application/octet-stream", $"{filename}-{id}.{Formats[kind]}");
         });
         api.MapPost("/runs/{id:guid}/grants", async (Guid id, Permission p, LedgerDb db) =>
         {

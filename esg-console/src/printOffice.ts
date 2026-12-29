@@ -64,12 +64,10 @@ function pack(
   return zipSync(files, { level: 5 });
 }
 export function word(d: ReportPrint) {
-  const p = (v: string, size = 20, bold = false, color = "1D3650") =>
+  const p = (v: string, size = 20, bold = false) =>
     '<w:p><w:pPr><w:spacing w:before="55" w:after="55"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/>' +
     (bold ? "<w:b/>" : "") +
-    '<w:color w:val="' +
-    color +
-    '"/><w:sz w:val="' +
+    '<w:color w:val="000000"/><w:sz w:val="' +
     size +
     '"/></w:rPr><w:t xml:space="preserve">' +
     esc(v) +
@@ -84,9 +82,9 @@ export function word(d: ReportPrint) {
           '<w:tc><w:tcPr><w:tcW w:w="' +
           widths[i] +
           '" w:type="dxa"/><w:shd w:fill="' +
-          (!n ? "164D76" : n % 2 ? "FFFFFF" : "EFF5F9") +
+          (!n ? "EEEEEE" : n % 2 ? "FFFFFF" : "F7F7F7") +
           '"/></w:tcPr>' +
-          p(cell, 19, !n, !n ? "FFFFFF" : "1D3650") +
+          p(cell, 19, !n) +
           "</w:tc>",
       )
       .join("") +
@@ -95,9 +93,9 @@ export function word(d: ReportPrint) {
   const xml =
     '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
     p(d.company, 22, true) +
-    p(d.title, 32, true, "14567C") +
+    p(d.title, 32, true) +
     p(d.site) +
-    p(d.status, 19, true) +
+    p("ĐỐI CHIẾU NỘI BỘ · " + d.status, 19) +
     '<w:tbl><w:tblPr><w:tblW w:w="9600" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>' +
     widths.map((w) => '<w:gridCol w:w="' + w + '"/>').join("") +
     "</w:tblGrid>" +
@@ -119,12 +117,12 @@ export function excel(d: ReportPrint) {
   const styles =
     '<styleSheet xmlns="' +
     ns +
-    '"><fonts count="2"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF164D76"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+    '"><fonts count="2"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="11"/><color rgb="FF000000"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEEEEEE"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
   const rows = [
     [d.title],
     [d.company],
     [d.site],
-    [d.status],
+    ["ĐỐI CHIẾU NỘI BỘ · " + d.status],
     d.head,
     ...d.rows,
   ];

@@ -11,12 +11,18 @@ with open(out + "/totals.json", encoding="utf-8") as f:
     display = json.load(f)
 expected = {"Tổng đã tính (tCO₂e)": display["total"], **display["lines"]}
 
+document = Document(out + "/totals.docx")
 word = {
     row.cells[0].text: row.cells[1].text
-    for table in Document(out + "/totals.docx").tables
+    for table in document.tables
     for row in table.rows
     if len(row.cells) == 2
 }
+for paragraph in document.paragraphs:
+    label, separator, value = paragraph.text.partition(": ")
+    if separator and label in expected:
+        assert label not in word, f"Duplicate Word total {label}"
+        word[label] = value
 for label, value in expected.items():
     assert Decimal(word[label]) == Decimal(value), (label, word[label], value)
 

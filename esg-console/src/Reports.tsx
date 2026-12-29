@@ -1,4 +1,4 @@
-import { PrintButton } from "./PrintPreview";
+import { InventoryPrintButton, PrintButton } from "./PrintPreview";
 import type { PrintRow } from "./printOffice";
 import { Pager, pagination, useCapacity } from "./Paging";
 import { Products, type Product } from "./Products";
@@ -15,12 +15,19 @@ import {
 import { request, type Context } from "./api";
 import { type Data, Summary, fmt } from "./Ledger";
 
-type Job = { id: string; status: string; kind: string; hash: string };
+type Job = {
+  id: string;
+  status: string;
+  kind: string;
+  hash: string;
+  current: boolean;
+  template: string;
+};
 type Grant = { id: string; expires_at: string; allow_original: boolean };
 const kinds: Record<string, string> = {
-  VN06_DOCX: "Mẫu 06 · Word",
-  VN06_XLSX: "Mẫu 06 · Excel",
-  CBAM_XLSX: "Trao đổi CBAM · Excel",
+  VN06_DOCX: "Mẫu 06 · Dự thảo Word",
+  VN06_XLSX: "Mẫu 06 · Bảng số liệu Excel",
+  CBAM_XLSX: "CBAM · Bảng đối chiếu Excel",
   EVIDENCE_ZIP: "Gói bằng chứng · ZIP",
 };
 const auditor = "30000000-0000-0000-0000-000000000004";
@@ -140,6 +147,29 @@ export function Reports({
   if (!data) return <p>Đang kiểm tra…</p>;
   const { report, input } = data.snapshot,
     root = base + "/runs/" + data.run;
+  async function exportBytes(kind: "VN06_DOCX" | "VN06_XLSX") {
+    const job: Job = await request(root + "/exports", { kind });
+    if (job.status === "DEAD")
+      throw Error("Tệp xuất bị lỗi. Chọn Thử lại trong danh sách tệp báo cáo.");
+    for (let attempt = 0; attempt < 44; attempt++) {
+      const list: Job[] = await request(root + "/exports");
+      const result = list.find((item) => item.id === job.id && item.current);
+      if (result?.status === "DEAD")
+        throw Error(
+          "Không tạo được tệp. Chọn Thử lại trong danh sách tệp báo cáo.",
+        );
+      if (result?.status === "DONE") {
+        save(list);
+        const res = await fetch("/api" + base + "/exports/" + result.id);
+        if (!res.ok) throw Error("Không tải được tệp báo cáo.");
+        return new Uint8Array(await res.arrayBuffer());
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+    }
+    reload((n) => n + 1);
+    throw Error("Tệp đang được xử lý. Hãy thử mở lại.");
+  }
+
   const entries = Object.entries(data.display.lines);
   const range = pagination(
     entries.length + report.allocations.length,
@@ -372,7 +402,7 @@ export function Reports({
           {(!client.business || manager) && (
             <PrintButton
               build={() => ({
-                title: "Báo cáo phát thải",
+                title: "Bảng đối chiếu phát thải nội bộ",
                 company: client.name,
                 site: site.name + " · " + site.start.slice(0, 4),
                 status:
@@ -447,12 +477,27 @@ export function Reports({
                 <ShieldCheck size={16} />
                 Tính lại và đối chiếu
               </button>
+              {(!client.business || manager) && (
+                <InventoryPrintButton
+                  load={async () => {
+                    const document = await exportBytes("VN06_DOCX");
+                    const { readMau06 } = await import("./mau06");
+                    return {
+                      form: readMau06(document),
+                      document,
+                      workbook: () => exportBytes("VN06_XLSX"),
+                    };
+                  }}
+                />
+              )}
               <h3>Tệp báo cáo</h3>
               {client.business && !manager ? (
                 <small>Chỉ quản lý HSE được xuất và tải báo cáo.</small>
               ) : (
                 Object.entries(kinds).map(([kind, title]) => {
-                  const j = jobs.find((x) => x.kind === kind);
+                  const j = jobs.find(
+                    (x) => x.kind === kind && x.current !== false,
+                  );
                   return (
                     <div className="line" key={kind}>
                       {title}
@@ -489,6 +534,24 @@ export function Reports({
                   );
                 })
               )}
+              {(!client.business || manager) &&
+                jobs.some(
+                  (j) => j.current === false && j.status === "DONE",
+                ) && (
+                  <details>
+                    <summary>Tệp xuất theo phiên bản mẫu trước</summary>
+                    {jobs
+                      .filter((j) => j.current === false && j.status === "DONE")
+                      .map((j) => (
+                        <div key={j.id} className="line">
+                          <span>{kinds[j.kind]}</span>
+                          <a href={"/api" + base + "/exports/" + j.id} download>
+                            Tải bản cũ
+                          </a>
+                        </div>
+                      ))}
+                  </details>
+                )}
               {!report.allocations.length && (
                 <small>Bảng CBAM cần dữ liệu sản phẩm trước khi khóa.</small>
               )}

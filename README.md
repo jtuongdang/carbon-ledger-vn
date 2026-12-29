@@ -4,9 +4,10 @@
 
 **Thử trên Mac bằng hồ sơ riêng** · Mở [Thu-noi-bo.command](Thu-noi-bo.command), chọn kỳ 2026 rồi vào **Kiểm kê mở rộng → Kết nối** để nhập [52 dòng giả định](docs/desktop/mau-noi-bo-2026.tsv). [Cách đối chiếu và gắn dịch vụ sau này](docs/desktop/kiem-thu-1.5.0.md).
 
-**Mac Apple Silicon, macOS 15 trở lên.** Mở [bộ cài DMG 1.5.2](desktop/release/CarbonLedger-VN-1.5.2-arm64.dmg), kéo ứng dụng vào Applications. Đã đóng gói cơ sở dữ liệu, trình đọc chứng từ và bộ tính toán. Ứng dụng chạy trên một máy và không cần Docker Desktop hoặc mạng để làm việc. Bản ký cục bộ chưa được Apple công chứng.
+**Mac Apple Silicon, macOS 15 trở lên.** Mở [bộ cài DMG 1.5.4](desktop/release/CarbonLedger-VN-1.5.4-arm64.dmg), kéo ứng dụng vào Applications. Đã đóng gói cơ sở dữ liệu, trình đọc chứng từ và bộ tính toán. Ứng dụng chạy trên một máy và không cần Docker Desktop hoặc mạng để làm việc. Bản ký cục bộ chưa được Apple công chứng.
 
 - Bản 1.5.2 chia trang danh sách theo cửa sổ và dùng biểu mẫu riêng khi thêm hoặc sửa. Bấm một dòng trong **Sổ phát thải** để mở hộp thoại chi tiết. Chọn **Xem trước & xuất** để xem bản in A4, in hoặc lưu PDF, Word, Excel.
+- [Hướng dẫn xem trước, in và xuất dự thảo Mẫu số 06](docs/desktop/in-mau-so-06.md)
 - [Cài đặt và khởi tạo](docs/desktop/CAI-DAT.txt) · [Vận hành, chuyển dữ liệu và kiểm thử](docs/desktop/Standalone.md)
 - [Phạm vi, 32 bản ghi hệ số và nghiệm thu](docs/desktop/Phases-5-14.md) · [Giao diện desktop](docs/desktop/tong-quan-1.3.1.png)
 - [Bộ cài thử Windows x64](desktop/release/CarbonLedger-VN-1.5.0-win-x64.exe) chưa ký Authenticode, cần chạy thử trên máy Windows riêng trước khi sử dụng với dữ liệu thật.

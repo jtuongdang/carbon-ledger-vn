@@ -34,6 +34,21 @@ assert snapshot["report"]["warnings"] and not any(c in text for c in snapshot["r
 info=load_workbook(io.BytesIO(excel(p,True)))["Thông tin"]
 assert {"Không phải báo cáo CBAM","Khí trong phần trực tiếp","Phát thải gián tiếp"}.issubset(r[0] for r in info.values)
 print("PASS Mẫu 06 headings, warnings written as sentences, CBAM limits stated")
+from docx import Document
+draft = Document(io.BytesIO(word({**p, "template": "vn2"})))
+assert draft.paragraphs[0].text == "Mẫu số 06"
+assert len(draft.tables[0].columns) == 2
+assert "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM" in draft.tables[0].cell(0, 1).text
+assert any("CHƯA PHÊ DUYỆT ĐỂ NỘP" in x.text for x in draft.sections[0].footer.paragraphs)
+assert draft.styles["Normal"].font.name == "Times New Roman"
+assert str(draft.styles["Normal"].font.color.rgb) == "000000"
+normal_fields = [x for x in draft.paragraphs if x.text.startswith(("1. Tên cơ sở:", "Tổng đã tính", "Căn cứ hệ số:"))]
+assert len(normal_fields) == 3 and all(not r.bold for x in normal_fields for r in x.runs)
+assert book["Mẫu 06"]["A1"].font.color.rgb[-6:] == "000000"
+assert book["Mẫu 06"]["A1"].fill.fgColor.rgb[-6:] == "EEEEEE"
+assert any("112/2026/VBHN-NĐ-BNNMT" in str(cell) for row in book["Mẫu 06"].values for cell in row)
+print("PASS form draft masthead, A4 Word, black text, regular fields, grey Excel headers and official reference")
+
 
 allocation=load_workbook(io.BytesIO(excel(p,True)))["Cường độ tham khảo"]
 rows=list(allocation.values)[1:]

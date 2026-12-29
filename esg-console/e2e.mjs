@@ -127,6 +127,65 @@ try {
     await preview.getByRole("button", { name: "PDF", exact: true }).waitFor();
     await page.keyboard.press("Escape");
     await preview.waitFor({ state: "hidden" });
+    await page
+      .getByRole("button", { name: "Xem trước dự thảo Mẫu số 06", exact: true })
+      .click();
+    const form = preview.locator(".print-current .mau06-sheet");
+    await form.getByText("Mẫu số 06", { exact: true }).waitFor();
+    assert.equal(await form.locator(".mau06-identity > div").count(), 2);
+    assert.equal(
+      await form
+        .locator(".mau06-text")
+        .first()
+        .evaluate((e) => getComputedStyle(e).fontWeight),
+      "400",
+    );
+    assert.deepEqual(
+      await form
+        .locator("h1, h2, h3, .mau06-text, .mau06-title, .mau06-status")
+        .evaluateAll((elements) => [
+          ...new Set(elements.map((e) => getComputedStyle(e).color)),
+        ]),
+      ["rgb(0, 0, 0)"],
+    );
+    assert.equal(
+      await preview.getByText("ĐẠI DIỆN CỦA CƠ SỞ", { exact: true }).count(),
+      1,
+    );
+    const scope = preview.getByLabel("Phạm vi trang", { exact: true });
+    await scope.selectOption("custom");
+    await preview.getByLabel("Trang in", { exact: true }).fill("0-3");
+    assert.ok(
+      await preview
+        .getByRole("button", { name: "PDF", exact: true })
+        .isDisabled(),
+    );
+    await preview.getByLabel("Trang in", { exact: true }).fill("1, 3");
+    await page.emulateMedia({ media: "print" });
+    assert.equal(await preview.locator(".print-sheet:visible").count(), 2);
+    assert.deepEqual(
+      await preview
+        .locator(".print-sheet:visible .print-foot > span:last-child")
+        .allTextContents(),
+      ["Trang 1 / 4", "Trang 3 / 4"],
+    );
+    await page.emulateMedia({ media: "screen" });
+    await scope.selectOption("current");
+    await preview
+      .getByRole("button", { name: "Trang cuối", exact: true })
+      .click();
+    await page.emulateMedia({ media: "print" });
+    assert.equal(await preview.locator(".print-sheet:visible").count(), 1);
+    assert.match(
+      await preview.locator(".print-sheet:visible .print-foot").innerText(),
+      /Trang 4/,
+    );
+    await page.emulateMedia({ media: "screen" });
+    await page.keyboard.press("Escape");
+    await preview.waitFor({ state: "hidden" });
+    console.log(
+      "PASS Form 06 preview uses official headings and black text; print media honors page scope",
+    );
   }
   assert.deepEqual(errors, []);
   console.log("PASS browser: login, queue, ledger, drilldown, exports, replay");
