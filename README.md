@@ -16,6 +16,12 @@ English | [Tiếng Việt](#tiếng-việt)
 
 > **Internal test version.** Use sample data. The emission factors, methods and draft forms need review by a qualified person before any real report.
 
+## Demo
+
+![Silent preview: a missing electricity invoice is read, approved, locked and traced back to its source](docs/demo/preview.gif)
+
+[Download the full video](docs/demo/CarbonLedger-VN-demo-web.mp4?raw=true) (2 min 15 s, 9 MB, Vietnamese narration and captions). It follows one missing electricity invoice from upload to a locked year and a draft Form 06. The company, invoices and activity data are made up.
+
 ---
 
 ## Overview
@@ -175,7 +181,7 @@ carbon-ledger-vn/
 ├── infra/              # Database upgrades and sample factors
 ├── standalone/         # Packaging for macOS and Windows
 ├── tests/              # Calculation, integration, recovery and upgrade tests
-└── docs/               # Setup and form guides
+└── docs/               # Setup and form guides, demo video
 ```
 
 ---
@@ -206,6 +212,10 @@ carbon-ledger-vn/
 > **Từ hóa đơn đến báo cáo khí nhà kính, số nào cũng truy được nguồn.** Ứng dụng máy tính chạy ngoại tuyến cho nhà máy, doanh nghiệp và đơn vị tư vấn Việt Nam.
 
 > **Bản kiểm thử nội bộ.** Hãy dùng dữ liệu mẫu. Hệ số, phương pháp và dự thảo biểu mẫu cần người có chuyên môn rà soát trước khi lập báo cáo thật.
+
+### Video demo
+
+[Tải video đầy đủ](docs/demo/CarbonLedger-VN-demo-web.mp4?raw=true) (2 phút 15 giây, 9 MB, có giọng đọc và phụ đề tiếng Việt). Video đi theo một hóa đơn điện còn thiếu, từ lúc tải lên đến khi khóa kỳ và lập dự thảo Mẫu 06. Doanh nghiệp, hóa đơn và số liệu hoạt động đều là giả định.
 
 ### Tổng quan
 
