@@ -127,3 +127,7 @@ Screenshot*.png
 !/docs/desktop/CAI-DAT.txt
 !/docs/desktop/in-mau-so-06.md
 !/docs/desktop/mau-noi-bo-2026.tsv
+!/docs/demo/
+/docs/demo/*
+!/docs/demo/CarbonLedger-VN-demo-web.mp4
+!/docs/demo/poster.jpg
