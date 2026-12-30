@@ -581,6 +581,10 @@ kbd {
   min-height: 0;
   border-radius: 2px;
 }
+.bbox:hover {
+  border-color: #d19203;
+  background: #ffcb2444;
+}
 pre {
   font:
     13px/1.7 ui-monospace,
