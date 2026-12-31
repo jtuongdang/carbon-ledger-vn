@@ -130,4 +130,6 @@ Screenshot*.png
 !/docs/demo/
 /docs/demo/*
 !/docs/demo/CarbonLedger-VN-demo-web.mp4
+!/docs/demo/CarbonLedger-VN-demo-vertical.mp4
+!/docs/demo/CarbonLedger-VN-demo.vi.srt
 !/docs/demo/preview.gif

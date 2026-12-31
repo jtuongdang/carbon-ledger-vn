@@ -1,0 +1,75 @@
+1
+00:00:00,120 --> 00:00:03,869
+Cuối năm làm kiểm kê khí nhà kính, mà hóa đơn thì mỗi phòng ban giữ một ít?
+
+2
+00:00:03,919 --> 00:00:05,880
+Sót một tờ là cả báo cáo sai theo.
+
+3
+00:00:05,930 --> 00:00:08,961
+Phần mềm CarbonLedger VN gom tất cả về một cuốn sổ.
+
+4
+00:00:09,116 --> 00:00:11,868
+Mở lên là thấy ngay: tháng 12 còn thiếu hóa đơn điện.
+
+5
+00:00:12,166 --> 00:00:15,326
+Tải hóa đơn lên, phần mềm tự đọc mã số thuế và sản lượng điện,
+
+6
+00:00:15,376 --> 00:00:17,741
+rồi đánh dấu đúng chỗ vừa đọc để bạn kiểm tra.
+
+7
+00:00:18,049 --> 00:00:21,159
+Nhân viên đối chiếu, chọn đúng kỳ, ghi căn cứ rồi bấm xác nhận.
+
+8
+00:00:21,966 --> 00:00:23,523
+Quản lý duyệt bằng tài khoản riêng.
+
+9
+00:00:23,575 --> 00:00:25,507
+Người nhập không thể tự duyệt số của mình.
+
+10
+00:00:26,416 --> 00:00:29,973
+Trước khi khóa sổ, phần mềm rà lại xem còn thiếu gì, có gì cần lưu ý.
+
+11
+00:00:30,026 --> 00:00:32,311
+Đủ rồi thì quản lý ghi lý do và khóa sổ.
+
+12
+00:00:33,233 --> 00:00:38,389
+Nhà máy mẫu này phát thải khoảng 1.556 tấn CO₂ tương đương, phần lớn là từ điện.
+
+13
+00:00:38,716 --> 00:00:41,876
+Có người hỏi: số này ở đâu ra? Bấm vào là thấy từng hóa đơn,
+
+14
+00:00:41,926 --> 00:00:43,883
+kèm công thức tính và nguồn của hệ số.
+
+15
+00:00:43,941 --> 00:00:45,727
+Bấm thêm một lần là ra hóa đơn gốc.
+
+16
+00:00:46,533 --> 00:00:48,891
+Khóa sổ rồi vẫn tính lại được. Kết quả trùng khớp.
+
+17
+00:00:49,616 --> 00:00:53,565
+Phần mềm lập sẵn bản dự thảo Mẫu số 06, để chuyên gia thẩm định trước khi dùng.
+
+18
+00:00:54,386 --> 00:00:57,141
+Dữ liệu nằm trên máy của bạn, không cần đưa lên đám mây.
+
+19
+00:00:57,191 --> 00:01:00,352
+Phần mềm CarbonLedger VN: số nào cũng có chứng từ gốc.
